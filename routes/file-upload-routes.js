@@ -7,16 +7,20 @@ const {
     getallSingleFiles,
     getallMultipleFiles,
     deleteSingleFile,
-    deleteMultipleFile
+    deleteMultipleFile,
+    getSingleFileById,
+    getStats
 } = require("../controllers/fileuploaderController");
 
 const router = express.Router();
 
+router.get("/stats", getStats);
 router.post("/singleFile", upload.single("file"), singleFileUpload);
 router.post("/reanalyze/:id", reanalyzeSingleFile);
 router.post("/multipleFiles", upload.array("files"), multipleFileUpload);
 router.get("/getSingleFiles", getallSingleFiles);
 router.get("/getMultipleFiles", getallMultipleFiles);
+router.get("/singleFile/:id", getSingleFileById);
 router.delete("/multipleFiles/:id", deleteMultipleFile);
 router.delete("/:id", deleteSingleFile);
 

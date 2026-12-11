@@ -561,6 +561,47 @@ const deleteMultipleFile = async (req, res) => {
     }
 };
 
+const getSingleFileById = async (req, res) => {
+    try {
+        const file = await SingleFile.findById(req.params.id);
+        if (!file) {
+            return res.status(404).json({ error: "Document not found" });
+        }
+        res.status(200).json(file);
+    } catch (error) {
+        res.status(error.name === "CastError" ? 404 : 400).json({
+            error: error.name === "CastError" ? "Document not found" : error.message
+        });
+    }
+};
+
+const getStats = async (req, res) => {
+    try {
+        const [totalDocuments, totalBatches, aiAnalyzedCount, categoryBreakdown, wordAgg] = await Promise.all([
+            SingleFile.countDocuments(),
+            MultipleFile.countDocuments(),
+            SingleFile.countDocuments({ aiAnalyzed: true }),
+            SingleFile.aggregate([
+                { $group: { _id: "$category", count: { $sum: 1 } } },
+                { $sort: { count: -1 } }
+            ]),
+            SingleFile.aggregate([
+                { $group: { _id: null, totalWords: { $sum: "$wordCount" } } }
+            ])
+        ]);
+        res.status(200).json({
+            totalDocuments,
+            totalBatches,
+            aiAnalyzedCount,
+            localFallbackCount: totalDocuments - aiAnalyzedCount,
+            totalWords: wordAgg[0] ? wordAgg[0].totalWords : 0,
+            categories: categoryBreakdown.map((c) => ({ category: c._id || "General Document", count: c.count }))
+        });
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+};
+
 module.exports = {
     singleFileUpload,
     reanalyzeSingleFile,
@@ -568,5 +609,7 @@ module.exports = {
     getallSingleFiles,
     getallMultipleFiles,
     deleteSingleFile,
-    deleteMultipleFile
+    deleteMultipleFile,
+    getSingleFileById,
+    getStats
 };
