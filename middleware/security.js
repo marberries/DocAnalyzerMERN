@@ -1,5 +1,5 @@
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 
 const securityHeaders = helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
