@@ -376,7 +376,7 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
 const singleFileUpload = async (req, res) => {
     try {
         if (!req.file) {
-            return res.status(400).send('No file uploaded or unsupported file format');
+            return res.status(400).json({ error: "No file uploaded or unsupported file format" });
         }
         const rawText = await extractDocumentContent(
             req.file.path,
@@ -407,7 +407,7 @@ const singleFileUpload = async (req, res) => {
         await file.save();
         res.status(201).send(file);
     } catch (error) {
-        res.status(400).send(error.message);
+        res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
     }
 };
 
@@ -415,7 +415,7 @@ const reanalyzeSingleFile = async (req, res) => {
     try {
         const file = await SingleFile.findById(req.params.id);
         if (!file) {
-            return res.status(404).send('Document not found');
+            return res.status(404).json({ error: "Document not found" });
         }
         let rawText = file.extractedText;
         if (!rawText || rawText.length < 15) {
@@ -440,14 +440,14 @@ const reanalyzeSingleFile = async (req, res) => {
         await file.save();
         res.status(200).send(file);
     } catch (error) {
-        res.status(400).send(error.message);
+        res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
     }
 };
 
 const multipleFileUpload = async (req, res) => {
     try {
         if (!req.files || req.files.length === 0) {
-            return res.status(400).send('No files selected');
+            return res.status(400).json({ error: "No files selected" });
         }
         let filesArray = [];
         let combinedTexts = [];
@@ -490,7 +490,7 @@ const multipleFileUpload = async (req, res) => {
         await multipleFiles.save();
         res.status(201).send(multipleFiles);
     } catch (error) {
-        res.status(400).send(error.message);
+        res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
     }
 };
 
@@ -499,7 +499,7 @@ const getallSingleFiles = async (req, res) => {
         const files = await SingleFile.find().sort({ createdAt: -1 });
         res.status(200).send(files);
     } catch (error) {
-        res.status(400).send(error.message);
+        res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
     }
 };
 
@@ -508,7 +508,7 @@ const getallMultipleFiles = async (req, res) => {
         const files = await MultipleFile.find().sort({ createdAt: -1 });
         res.status(200).send(files);
     } catch (error) {
-        res.status(400).send(error.message);
+        res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
     }
 };
 
@@ -516,7 +516,7 @@ const deleteSingleFile = async (req, res) => {
     try {
         const file = await SingleFile.findById(req.params.id);
         if (!file) {
-            return res.status(404).send('Document not found');
+            return res.status(404).json({ error: "Document not found" });
         }
         const absolutePath = path.resolve(file.filePath);
         if (fs.existsSync(absolutePath)) {
@@ -525,7 +525,7 @@ const deleteSingleFile = async (req, res) => {
         await SingleFile.findByIdAndDelete(req.params.id);
         res.status(200).send({ message: 'Document deleted successfully', id: req.params.id });
     } catch (error) {
-        res.status(400).send(error.message);
+        res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
     }
 };
 
