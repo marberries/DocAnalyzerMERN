@@ -104,12 +104,9 @@ const extractLocalKeywords = (cleanText) => {
 // happy path, cached winner for subsequent documents, and a cooldown for models
 // that answer 429/503/404 so they are not hammered on every upload.
 const MODEL_PRIORITY = [
-    'gemini-3.5-flash-lite',
-    'gemini-3.1-flash-lite',
-    'gemini-3.6-flash',
-    'gemini-3.5-flash',
-    'gemini-3.8-flash',
-    'gemini-3.7-flash'
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash"
 ];
 
 const MODEL_CACHE_TTL_MS = 30 * 60 * 1000;
@@ -128,6 +125,17 @@ const isModelBlocked = (model) => (modelBlockedUntil.get(model) || 0) > Date.now
 
 const blockModelFor = (model, ms) => {
     modelBlockedUntil.set(model, Date.now() + ms);
+};
+
+const describeGeminiError = (err) => {
+    const raw = err && err.message ? String(err.message) : "Unknown Gemini API error";
+    try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.error) {
+            return (parsed.error.status || parsed.error.code || "ERROR") + ": " + (parsed.error.message || raw);
+        }
+    } catch (ignored) { /* not JSON, keep raw */ }
+    return raw;
 };
 
 const blockDelayFor = (err) => {
@@ -158,17 +166,6 @@ const friendlyAnalysisError = (err) => {
         return 'Gemini did not answer in time, so a local summary was generated. Try again shortly.';
     }
     return description.slice(0, 300);
-};
-
-const describeGeminiError = (err) => {
-    const raw = err && err.message ? String(err.message) : 'Unknown Gemini API error';
-    try {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.error) {
-            return (parsed.error.status || parsed.error.code || 'ERROR') + ': ' + (parsed.error.message || raw);
-        }
-    } catch (ignored) { /* not JSON, keep raw */ }
-    return raw;
 };
 
 const generateOnce = async (ai, modelName, contentsPayload) => {
