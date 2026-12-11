@@ -132,7 +132,7 @@ curl -s http://localhost:5001/api/health
 | `DELETE` | `/api/multipleFiles/:id` | Delete a batch collection and remove all associated files from disk |
 | `DELETE` | `/api/:id` | Delete a single document record and remove its stored file from disk |
 
-Detailed payload examples are documented in [docs/API.md](docs/API.md).
+Detailed payload examples are documented in [docs/API.md](docs/API.md), and internal system design and schemas are covered in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
