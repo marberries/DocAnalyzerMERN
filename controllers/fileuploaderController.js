@@ -496,10 +496,21 @@ const multipleFileUpload = async (req, res) => {
 
 const getallSingleFiles = async (req, res) => {
     try {
-        const files = await SingleFile.find().sort({ createdAt: -1 });
+        const filter = {};
+        const q = (req.query.q || "").trim();
+        const category = (req.query.category || "").trim();
+        if (category && category !== "All") {
+            filter.category = category;
+        }
+        if (q) {
+            const safe = Array.from(q).map((ch) => (/[a-zA-Z0-9а-яА-ЯёЁ _-]/.test(ch) ? ch : "\\" + ch)).join("");
+            const regex = new RegExp(safe, "i");
+            filter.$or = [{ fileName: regex }, { summary: regex }, { keywords: regex }];
+        }
+        const files = await SingleFile.find(filter).sort({ createdAt: -1 });
         res.status(200).send(files);
     } catch (error) {
-        res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
+        res.status(400).json({ error: error.message });
     }
 };
 
