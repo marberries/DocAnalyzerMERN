@@ -71,6 +71,7 @@ app.get('/api/health', async (req, res) => {
     });
 });
 
+app.get("/", (req, res) => res.json({ service: "DocAnalyzerMERN API", version: "1.1.0", status: "running", health: "/api/health" }));
 app.use('/api', fileRoutes.routes);
 
 // Unknown API routes must answer with JSON, not the default HTML 404 page.
