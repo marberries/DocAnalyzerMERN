@@ -19,6 +19,11 @@ const singleFileSchema = new Schema({
         type: String,
         required: true
     },
+    fileHash: {
+        type: String,
+        default: '',
+        index: true
+    },
     extractedText: {
         type: String,
         default: ''
