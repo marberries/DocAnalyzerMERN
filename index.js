@@ -8,6 +8,8 @@ const connectDB = require('./database');
 const fileRoutes = require('./routes/file-upload-routes');
 
 const app = express();
+const { securityHeaders } = require("./middleware/security");
+app.use(securityHeaders);
 const PORT = process.env.PORT || 5001;
 
 connectDB();

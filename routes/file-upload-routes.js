@@ -1,3 +1,4 @@
+const { aiRateLimiter } = require("../middleware/security");
 const express = require("express");
 const { upload } = require("../helpers/filehelper");
 const {
@@ -15,9 +16,9 @@ const {
 const router = express.Router();
 
 router.get("/stats", getStats);
-router.post("/singleFile", upload.single("file"), singleFileUpload);
-router.post("/reanalyze/:id", reanalyzeSingleFile);
-router.post("/multipleFiles", upload.array("files"), multipleFileUpload);
+router.post("/singleFile", aiRateLimiter, upload.single("file"), singleFileUpload);
+router.post("/reanalyze/:id", aiRateLimiter, reanalyzeSingleFile);
+router.post("/multipleFiles", aiRateLimiter, upload.array("files"), multipleFileUpload);
 router.get("/getSingleFiles", getallSingleFiles);
 router.get("/getMultipleFiles", getallMultipleFiles);
 router.get("/singleFile/:id", getSingleFileById);
