@@ -69,10 +69,15 @@ curl -X POST http://localhost:5001/api/multipleFiles \
 `POST /api/reanalyze/:id` — re-runs extraction (if needed) and Gemini analysis
 for a stored document. `200` with the updated document, `404` if not found.
 
+## Analytics
+
+`GET /api/stats` — returns total document/batch counts, AI vs fallback breakdown, total words, and per-category counts.
+
 ## List
 
 - `GET /api/getSingleFiles?q=term&category=Financial%20Report` — array of documents (supports optional `q` text search and `category` filter), newest first.
 - `GET /api/getMultipleFiles` — array of batch collections, newest first.
+- `GET /api/singleFile/:id` — returns a single stored document by ID (`404` if not found).
 
 ## Delete
 
