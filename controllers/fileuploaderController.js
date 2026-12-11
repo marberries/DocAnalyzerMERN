@@ -407,6 +407,9 @@ const singleFileUpload = async (req, res) => {
         await file.save();
         res.status(201).send(file);
     } catch (error) {
+        if (req.file && req.file.path && fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+        }
         res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
     }
 };
@@ -490,6 +493,9 @@ const multipleFileUpload = async (req, res) => {
         await multipleFiles.save();
         res.status(201).send(multipleFiles);
     } catch (error) {
+        for (const item of req.files || []) {
+            if (item.path && fs.existsSync(item.path)) fs.unlinkSync(item.path);
+        }
         res.status(error.name === "CastError" ? 404 : 400).json({ error: error.name === "CastError" ? "Document not found" : error.message });
     }
 };
