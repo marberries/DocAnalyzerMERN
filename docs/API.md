@@ -71,12 +71,14 @@ for a stored document. `200` with the updated document, `404` if not found.
 
 ## List
 
-- `GET /api/getSingleFiles` — array of documents, newest first.
+- `GET /api/getSingleFiles?q=term&category=Financial%20Report` — array of documents (supports optional `q` text search and `category` filter), newest first.
 - `GET /api/getMultipleFiles` — array of batch collections, newest first.
 
 ## Delete
 
-`DELETE /api/:id` — deletes the record and its stored file. `200`:
+`DELETE /api/multipleFiles/:id` — deletes a batch record and all associated files on disk.
+
+`DELETE /api/:id` — deletes a single document record and its stored file. `200`:
 
 ```json
 { "message": "Document deleted successfully", "id": "6b0742..." }
