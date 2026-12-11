@@ -2,6 +2,13 @@
 
 All notable changes to the backend service are documented in this file.
 
+## [1.2.0] - 2026-12-12
+
+### Added
+- HTTP security headers via `helmet` and AI endpoint rate limiting (`express-rate-limit`).
+- SHA-256 content hash deduplication (`fileHash`) on `POST /api/singleFile` to reuse existing AI analysis.
+- Compact payload projection (`?compact=true`) on `GET /api/getSingleFiles` excluding `extractedText`.
+
 ## [1.1.0] - 2026-12-11
 
 ### Added
