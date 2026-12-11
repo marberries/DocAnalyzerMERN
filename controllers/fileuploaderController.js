@@ -540,11 +540,33 @@ const deleteSingleFile = async (req, res) => {
     }
 };
 
+const deleteMultipleFile = async (req, res) => {
+    try {
+        const batch = await MultipleFile.findById(req.params.id);
+        if (!batch) {
+            return res.status(404).json({ error: "Batch not found" });
+        }
+        for (const item of batch.files || []) {
+            if (item.filePath) {
+                const abs = path.resolve(item.filePath);
+                if (fs.existsSync(abs)) fs.unlinkSync(abs);
+            }
+        }
+        await MultipleFile.findByIdAndDelete(req.params.id);
+        res.status(200).json({ message: "Batch deleted successfully", id: req.params.id });
+    } catch (error) {
+        res.status(error.name === "CastError" ? 404 : 400).json({
+            error: error.name === "CastError" ? "Batch not found" : error.message
+        });
+    }
+};
+
 module.exports = {
     singleFileUpload,
     reanalyzeSingleFile,
     multipleFileUpload,
     getallSingleFiles,
     getallMultipleFiles,
-    deleteSingleFile
+    deleteSingleFile,
+    deleteMultipleFile
 };
