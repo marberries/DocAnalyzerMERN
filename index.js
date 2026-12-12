@@ -6,22 +6,15 @@ const mongoose = require('mongoose');
 const path = require('path');
 const connectDB = require('./database');
 const fileRoutes = require('./routes/file-upload-routes');
+const { securityHeaders } = require('./middleware/security');
 
 const app = express();
-const { securityHeaders } = require("./middleware/security");
-app.use(securityHeaders);
 const PORT = process.env.PORT || 5001;
 
 connectDB();
 
 app.disable('x-powered-by');
-app.use((req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
-    next();
-});
+app.use(securityHeaders);
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
@@ -33,10 +26,10 @@ app.use((req, res, next) => {
     });
     next();
 });
+
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 const DB_STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];
-
 const AI_KEY_CACHE_MS = 5 * 60 * 1000;
 let aiKeyCache = { valid: null, checkedAt: 0 };
 
@@ -73,16 +66,20 @@ app.get('/api/health', async (req, res) => {
     });
 });
 
-app.get("/", (req, res) => res.json({ service: "DocAnalyzerMERN API", version: "1.1.0", status: "running", health: "/api/health" }));
+app.get('/', (req, res) => {
+    res.json({
+        service: 'DocAnalyzerMERN API',
+        version: '1.2.0',
+        status: 'running',
+        health: '/api/health'
+    });
+});
+
 app.use('/api', fileRoutes.routes);
 
 // Unknown API routes must answer with JSON, not the default HTML 404 page.
 app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Endpoint not found' });
-});
-
-app.get('/', (req, res) => {
-    res.send('DocAnalyzer API is running');
 });
 
 // Always answer with JSON so the React client can show a real message
@@ -99,6 +96,10 @@ app.use((err, req, res, next) => {
     res.status(500).json({ error: err.message || 'Internal server error' });
 });
 
-app.listen(PORT, () => {
-    console.log(`Server is listening on http://localhost:${PORT}`);
-});
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`Server is listening on http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;
