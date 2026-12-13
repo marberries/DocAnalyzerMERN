@@ -59,6 +59,15 @@ const singleFileSchema = new Schema({
         type: [String],
         default: []
     },
+    structureUnits: {
+        type: [{
+            label: String,
+            charCount: Number,
+            wordCount: Number,
+            preview: String
+        }],
+        default: []
+    },
     category: {
         type: String,
         default: 'General Document'

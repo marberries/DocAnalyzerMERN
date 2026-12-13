@@ -112,6 +112,119 @@ const extractDocumentEntities = (text) => {
     return Array.from(matches);
 };
 
+const buildStructureUnits = (text) => {
+    if (!text || !text.trim()) return [];
+    const paras = String(text)
+        .replace(/\r\n/g, "\n")
+        .split(/\n+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+
+    const units = [];
+    const chunkSize = 1800;
+    let currentLabel = "Section 1";
+    let sectionIdx = 1;
+    let buf = "";
+
+    const flush = () => {
+        const clean = buf.trim();
+        if (!clean) return;
+        const words = clean.split(/\s+/).filter(Boolean).length;
+        units.push({
+            label: currentLabel,
+            charCount: clean.length,
+            wordCount: words,
+            preview: clean.length > 140 ? clean.slice(0, 137) + "..." : clean
+        });
+        buf = "";
+        sectionIdx += 1;
+        currentLabel = "Section " + sectionIdx;
+    };
+
+    for (const p of paras) {
+        const headingMatch = p.match(/^(?:chapter|section|part|глава|раздел|статья|\d+\.)\s+.{1,60}$/i);
+        if (headingMatch && buf.trim().length > 120) {
+            flush();
+            currentLabel = p.slice(0, 64);
+        }
+        if ((buf + "\n\n" + p).length > chunkSize && buf.trim().length > 0) {
+            flush();
+        }
+        buf += (buf ? "\n\n" : "") + p;
+    }
+    if (buf.trim().length > 0) {
+        flush();
+    }
+    return units.slice(0, 40);
+};
+
+const compareDocumentTexts = (baseText, targetText) => {
+    const aLines = Array.from(new Set(
+        String(baseText || "")
+            .replace(/\r\n/g, "\n")
+            .split(/\n+/)
+            .map((l) => l.trim())
+            .filter((l) => l.length > 3)
+    ));
+    const bLines = Array.from(new Set(
+        String(targetText || "")
+            .replace(/\r\n/g, "\n")
+            .split(/\n+/)
+            .map((l) => l.trim())
+            .filter((l) => l.length > 3)
+    ));
+
+    const aSet = new Set(aLines);
+    const bSet = new Set(bLines);
+
+    const added = bLines.filter((line) => !aSet.has(line)).slice(0, 25);
+    const removed = aLines.filter((line) => !bSet.has(line)).slice(0, 25);
+    const unchangedCount = bLines.filter((line) => aSet.has(line)).length;
+    const unionCount = new Set([...aSet, ...bSet]).size || 1;
+    const similarityPct = Math.round((unchangedCount / unionCount) * 100);
+
+    return {
+        similarityPct,
+        unchangedCount,
+        addedCount: added.length,
+        removedCount: removed.length,
+        added,
+        removed
+    };
+};
+
+const compareDocuments = async (req, res) => {
+    try {
+        const { sourceId, targetId } = req.body || {};
+        if (!sourceId || !targetId || !isValidObjectId(sourceId) || !isValidObjectId(targetId)) {
+            return res.status(400).json({ error: "Valid sourceId and targetId are required" });
+        }
+        const [sourceDoc, targetDoc] = await Promise.all([
+            SingleFile.findById(sourceId),
+            SingleFile.findById(targetId)
+        ]);
+        if (!sourceDoc || !targetDoc) {
+            return res.status(404).json({ error: "One or both documents were not found" });
+        }
+
+        const sourceText = sourceDoc.filePath && !(sourceDoc.fileType || "").startsWith("image/")
+            ? (await extractDocumentContent(sourceDoc.filePath, sourceDoc.fileType, sourceDoc.fileName)) || sourceDoc.extractedText || ""
+            : sourceDoc.extractedText || "";
+        const targetText = targetDoc.filePath && !(targetDoc.fileType || "").startsWith("image/")
+            ? (await extractDocumentContent(targetDoc.filePath, targetDoc.fileType, targetDoc.fileName)) || targetDoc.extractedText || ""
+            : targetDoc.extractedText || "";
+
+        const diff = compareDocumentTexts(sourceText, targetText);
+        return res.status(200).json({
+            source: { _id: sourceDoc._id, fileName: sourceDoc.fileName, wordCount: sourceDoc.wordCount || 0 },
+            target: { _id: targetDoc._id, fileName: targetDoc.fileName, wordCount: targetDoc.wordCount || 0 },
+            ...diff
+        });
+    } catch (error) {
+        return res.status(400).json({ error: error.message });
+    }
+};
+
 const buildLocalSummary = (cleanText, originalName) => {
     if (!cleanText || cleanText.length < 15) {
         return `File "${originalName}" uploaded. No readable plain text layer detected.`;
@@ -436,11 +549,13 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
     });
 
     const extractedEntities = extractDocumentEntities(finalText);
+    const structureUnits = buildStructureUnits(finalText);
 
     return {
         summary,
         keyFindings,
         extractedEntities,
+        structureUnits,
         keywords,
         wordCount: finalText ? finalText.split(/\s+/).filter(Boolean).length : wordCount,
         totalChars,
@@ -484,6 +599,7 @@ const singleFileUpload = async (req, res) => {
             analyzedChars: analysis.analyzedChars,
             anomalies: analysis.anomalies,
             extractedEntities: analysis.extractedEntities || [],
+            structureUnits: analysis.structureUnits || [],
             category: analysis.category,
             aiAnalyzed: analysis.aiAnalyzed,
             aiError: analysis.aiError
@@ -524,6 +640,7 @@ const reanalyzeSingleFile = async (req, res) => {
         file.analyzedChars = analysis.analyzedChars;
         file.anomalies = analysis.anomalies;
         file.extractedEntities = analysis.extractedEntities || [];
+        file.structureUnits = analysis.structureUnits || [];
         file.category = analysis.category;
         file.aiAnalyzed = analysis.aiAnalyzed;
         file.aiError = analysis.aiError;
@@ -563,6 +680,7 @@ const multipleFileUpload = async (req, res) => {
                 analyzedChars: analysis.analyzedChars,
                 anomalies: analysis.anomalies,
                 extractedEntities: analysis.extractedEntities || [],
+                structureUnits: analysis.structureUnits || [],
                 category: analysis.category,
                 aiAnalyzed: analysis.aiAnalyzed,
                 aiError: analysis.aiError
@@ -782,5 +900,6 @@ module.exports = {
     getSingleFileById,
     exportSingleFile,
     exportMultipleFile,
+    compareDocuments,
     getStats
 };

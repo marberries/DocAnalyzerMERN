@@ -12,6 +12,7 @@ const {
     getSingleFileById,
     exportSingleFile,
     exportMultipleFile,
+    compareDocuments,
     getStats
 } = require("../controllers/fileuploaderController");
 
