@@ -438,6 +438,29 @@ const requestGeminiAnalysis = async (ai, apiKey, contentsPayload) => {
     throw lastError || new Error('No compatible Gemini model responded');
 };
 
+function buildOverlappingChunks(text, chunkSize = AI_CONTEXT_CHAR_LIMIT, overlap = 500, maxChunks = 3) {
+    const clean = String(text || "");
+    if (!clean) return [];
+    const size = Math.max(500, Number(chunkSize) || AI_CONTEXT_CHAR_LIMIT);
+    const ov = Math.max(0, Math.min(Math.floor(size / 4), Number(overlap) || 500));
+    if (clean.length <= size) {
+        return [{ index: 1, start: 0, end: clean.length, content: clean }];
+    }
+    const step = Math.max(1, size - ov);
+    const chunks = [];
+    for (let start = 0; start < clean.length && chunks.length < maxChunks; start += step) {
+        const end = Math.min(clean.length, start + size);
+        chunks.push({
+            index: chunks.length + 1,
+            start,
+            end,
+            content: clean.slice(start, end)
+        });
+        if (end >= clean.length) break;
+    }
+    return chunks;
+}
+
 const analyzeDocument = async (filePath, mimeType, extractedText, originalName) => {
     const words = extractedText
         ? extractedText.split(/\s+/).filter((w) => w.length > 0)
@@ -503,9 +526,43 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
                     ];
                 }
             } else if (extractedText && extractedText.length > 10) {
-                const aiSlice = extractedText.slice(0, AI_CONTEXT_CHAR_LIMIT);
-                pendingAnalyzedChars = aiSlice.length;
-                contentsPayload = `${instruction}\n\nFilename: ${originalName}\nDocument content:\n${aiSlice}`;
+                const chunks = buildOverlappingChunks(extractedText, AI_CONTEXT_CHAR_LIMIT, 500, 3);
+                if (chunks.length <= 1) {
+                    const aiSlice = extractedText.slice(0, AI_CONTEXT_CHAR_LIMIT);
+                    pendingAnalyzedChars = aiSlice.length;
+                    contentsPayload = `${instruction}\n\nFilename: ${originalName}\nDocument content:\n${aiSlice}`;
+                } else {
+                    const chunkSummaries = [];
+                    const chunkFindings = [];
+                    const chunkKeywords = [];
+                    let maxEnd = 0;
+                    for (const ch of chunks) {
+                        const chunkPrompt = `Analyze part ${ch.index}/${chunks.length} of document "${originalName}". Return ONLY valid JSON: {"summary":"1-2 concise sentences in English","category":"Legal / Contract | Financial Report | Academic / Research | Technical Documentation | General Document","keywords":["up to 4 lowercase English tags"],"keyFindings":["2 concrete factual takeaways in English"]}\n\nPart content:\n${ch.content}`;
+                        const rawChunk = await requestGeminiAnalysis(ai, apiKey, chunkPrompt);
+                        const cleanChunk = rawChunk.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+                        const parsedChunk = JSON.parse(cleanChunk);
+                        if (parsedChunk.summary) chunkSummaries.push(parsedChunk.summary.trim());
+                        if (Array.isArray(parsedChunk.keyFindings)) {
+                            for (const f of parsedChunk.keyFindings) {
+                                if (f && !chunkFindings.includes(String(f).trim())) chunkFindings.push(String(f).trim());
+                            }
+                        }
+                        if (Array.isArray(parsedChunk.keywords)) {
+                            for (const kw of parsedChunk.keywords) {
+                                const norm = String(kw).toLowerCase().trim();
+                                if (norm && !chunkKeywords.includes(norm)) chunkKeywords.push(norm);
+                            }
+                        }
+                        if (parsedChunk.category) category = parsedChunk.category;
+                        if (ch.end > maxEnd) maxEnd = ch.end;
+                    }
+                    const reducePrompt = `${instruction}\n\nFilename: ${originalName}\nSynthesize from multi-part summaries:\n${chunkSummaries.join(" ")}\nKey points:\n${chunkFindings.join(" ; ")}`;
+                    contentsPayload = reducePrompt;
+                    pendingAnalyzedChars = maxEnd;
+                    if (chunkSummaries.length > 0) summary = chunkSummaries.join(" ").slice(0, 900);
+                    if (chunkFindings.length > 0) keyFindings = chunkFindings.slice(0, 6);
+                    if (chunkKeywords.length > 0) keywords = chunkKeywords.slice(0, 6);
+                }
             } else {
                 aiError = 'No readable text extracted from file to send to AI';
             }
@@ -524,7 +581,7 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
                     keywords = parsed.keywords.slice(0, 6).map((k) => String(k).toLowerCase());
                 }
                 if (Array.isArray(parsed.keyFindings) && parsed.keyFindings.length > 0) {
-                    keyFindings = parsed.keyFindings.slice(0, 4);
+                    keyFindings = parsed.keyFindings.slice(0, 5);
                 }
                 if (!finalText && parsed.ocrText) {
                     finalText = normalizeExtractedText(parsed.ocrText);
