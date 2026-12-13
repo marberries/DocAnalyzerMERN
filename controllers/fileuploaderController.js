@@ -99,6 +99,19 @@ const detectDocumentAnomalies = ({ mimeType, extractedText, totalChars, analyzed
     return anomalies;
 };
 
+const extractDocumentEntities = (text) => {
+    if (!text) return [];
+    const matches = new Set();
+    const dateMatches = text.match(/\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/g) || [];
+    const moneyMatches = text.match(/(?:\$|€|£|₽|₸)\s?\d[\d\s,.]*|\b\d[\d\s,.]*\s?(?:USD|EUR|GBP|RUB|KZT|PLN)\b/gi) || [];
+    for (const item of [...dateMatches, ...moneyMatches]) {
+        const cleaned = item.trim();
+        if (cleaned.length >= 2 && cleaned.length <= 32) matches.add(cleaned);
+        if (matches.size >= 8) break;
+    }
+    return Array.from(matches);
+};
+
 const buildLocalSummary = (cleanText, originalName) => {
     if (!cleanText || cleanText.length < 15) {
         return `File "${originalName}" uploaded. No readable plain text layer detected.`;
@@ -422,9 +435,12 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
         aiAnalyzed
     });
 
+    const extractedEntities = extractDocumentEntities(finalText);
+
     return {
         summary,
         keyFindings,
+        extractedEntities,
         keywords,
         wordCount: finalText ? finalText.split(/\s+/).filter(Boolean).length : wordCount,
         totalChars,
@@ -467,6 +483,7 @@ const singleFileUpload = async (req, res) => {
             totalChars: analysis.totalChars,
             analyzedChars: analysis.analyzedChars,
             anomalies: analysis.anomalies,
+            extractedEntities: analysis.extractedEntities || [],
             category: analysis.category,
             aiAnalyzed: analysis.aiAnalyzed,
             aiError: analysis.aiError
@@ -506,6 +523,7 @@ const reanalyzeSingleFile = async (req, res) => {
         file.totalChars = analysis.totalChars;
         file.analyzedChars = analysis.analyzedChars;
         file.anomalies = analysis.anomalies;
+        file.extractedEntities = analysis.extractedEntities || [];
         file.category = analysis.category;
         file.aiAnalyzed = analysis.aiAnalyzed;
         file.aiError = analysis.aiError;
@@ -544,6 +562,7 @@ const multipleFileUpload = async (req, res) => {
                 totalChars: analysis.totalChars,
                 analyzedChars: analysis.analyzedChars,
                 anomalies: analysis.anomalies,
+                extractedEntities: analysis.extractedEntities || [],
                 category: analysis.category,
                 aiAnalyzed: analysis.aiAnalyzed,
                 aiError: analysis.aiError
@@ -576,7 +595,7 @@ const getallSingleFiles = async (req, res) => {
         if (q) {
             const safe = Array.from(q).map((ch) => (/[a-zA-Z0-9а-яА-ЯёЁ _-]/.test(ch) ? ch : '\\' + ch)).join('');
             const regex = new RegExp(safe, 'i');
-            filter.$or = [{ fileName: regex }, { summary: regex }, { keywords: regex }];
+            filter.$or = [{ fileName: regex }, { summary: regex }, { keywords: regex }, { extractedText: regex }];
         }
 
         const sortMap = {
