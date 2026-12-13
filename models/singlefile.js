@@ -21,7 +21,6 @@ const singleFileSchema = new Schema({
     },
     fileHash: {
         type: String,
-        default: '',
         index: true
     },
     extractedText: {
@@ -43,6 +42,18 @@ const singleFileSchema = new Schema({
     wordCount: {
         type: Number,
         default: 0
+    },
+    totalChars: {
+        type: Number,
+        default: 0
+    },
+    analyzedChars: {
+        type: Number,
+        default: 0
+    },
+    anomalies: {
+        type: [String],
+        default: []
     },
     category: {
         type: String,

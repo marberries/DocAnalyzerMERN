@@ -1,6 +1,6 @@
 /**
  * fileuploaderController.js
- * Handles document upload, analysis, and multi-format export:
+ * Handles document upload, analysis, integrity auditing, and multi-format export:
  *  - single file upload (POST /singleFile)
  *  - batch upload (POST /multipleFiles)
  *  - re-analysis (POST /reanalyze/:id)
@@ -23,6 +23,7 @@ const {
 } = require('../services/converterService');
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const AI_CONTEXT_CHAR_LIMIT = 8000;
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -77,6 +78,25 @@ const extractDocumentContent = async (filePath, mimeType, originalName) => {
         console.error('Extraction error:', err.message);
     }
     return normalizeExtractedText(text);
+};
+
+const detectDocumentAnomalies = ({ mimeType, extractedText, totalChars, analyzedChars, aiAnalyzed }) => {
+    const anomalies = [];
+    const isImage = Boolean(mimeType && mimeType.startsWith('image/'));
+
+    if ((!extractedText || extractedText.trim().length < 15) && !(isImage && aiAnalyzed)) {
+        anomalies.push('EMPTY_TEXT_LAYER: No readable plain text layer detected (scanned or image-only document).');
+    }
+    if (extractedText && extractedText.includes('\uFFFD')) {
+        anomalies.push('CORRUPTED_ENCODING: Replacement characters detected in extracted text.');
+    }
+    if (aiAnalyzed && totalChars > AI_CONTEXT_CHAR_LIMIT && analyzedChars < totalChars) {
+        const coveragePct = Math.max(1, Math.round((analyzedChars / totalChars) * 100));
+        anomalies.push(
+            `PARTIAL_AI_COVERAGE: AI analyzed ${analyzedChars.toLocaleString('en-US')} of ${totalChars.toLocaleString('en-US')} chars (${coveragePct}%). Full document is preserved on export.`
+        );
+    }
+    return anomalies;
 };
 
 const buildLocalSummary = (cleanText, originalName) => {
@@ -316,6 +336,7 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
     let aiAnalyzed = false;
     let aiError = '';
     let finalText = extractedText;
+    let analyzedChars = 0;
 
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
 
@@ -336,7 +357,10 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
 }`;
 
             let contentsPayload;
-            if (mimeType && mimeType.startsWith('image/')) {
+            let pendingAnalyzedChars = 0;
+            const isImageInput = Boolean(mimeType && mimeType.startsWith('image/'));
+
+            if (isImageInput) {
                 const absImagePath = path.resolve(filePath);
                 if (!fs.existsSync(absImagePath)) {
                     aiError = 'Original image file is no longer available on disk for OCR analysis';
@@ -353,7 +377,9 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
                     ];
                 }
             } else if (extractedText && extractedText.length > 10) {
-                contentsPayload = `${instruction}\n\nFilename: ${originalName}\nDocument content:\n${extractedText.slice(0, 8000)}`;
+                const aiSlice = extractedText.slice(0, AI_CONTEXT_CHAR_LIMIT);
+                pendingAnalyzedChars = aiSlice.length;
+                contentsPayload = `${instruction}\n\nFilename: ${originalName}\nDocument content:\n${aiSlice}`;
             } else {
                 aiError = 'No readable text extracted from file to send to AI';
             }
@@ -379,6 +405,7 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
                 }
                 aiAnalyzed = true;
                 aiError = '';
+                analyzedChars = isImageInput ? (finalText ? finalText.length : 0) : pendingAnalyzedChars;
             }
         } catch (aiErr) {
             aiError = friendlyAnalysisError(aiErr);
@@ -386,11 +413,23 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
         }
     }
 
+    const totalChars = finalText ? finalText.length : 0;
+    const anomalies = detectDocumentAnomalies({
+        mimeType,
+        extractedText: finalText,
+        totalChars,
+        analyzedChars,
+        aiAnalyzed
+    });
+
     return {
         summary,
         keyFindings,
         keywords,
         wordCount: finalText ? finalText.split(/\s+/).filter(Boolean).length : wordCount,
+        totalChars,
+        analyzedChars,
+        anomalies,
         category,
         aiAnalyzed,
         aiError,
@@ -425,6 +464,9 @@ const singleFileUpload = async (req, res) => {
             keyFindings: analysis.keyFindings,
             keywords: analysis.keywords,
             wordCount: analysis.wordCount,
+            totalChars: analysis.totalChars,
+            analyzedChars: analysis.analyzedChars,
+            anomalies: analysis.anomalies,
             category: analysis.category,
             aiAnalyzed: analysis.aiAnalyzed,
             aiError: analysis.aiError
@@ -448,9 +490,11 @@ const reanalyzeSingleFile = async (req, res) => {
         if (!file) {
             return res.status(404).json({ error: 'Document not found' });
         }
-        let rawText = file.extractedText;
+        let rawText = file.filePath
+            ? await extractDocumentContent(file.filePath, file.fileType, file.fileName)
+            : '';
         if (!rawText || rawText.length < 15) {
-            rawText = await extractDocumentContent(file.filePath, file.fileType, file.fileName);
+            rawText = file.extractedText || '';
         }
         const analysis = await analyzeDocument(file.filePath, file.fileType, rawText, file.fileName);
 
@@ -459,6 +503,9 @@ const reanalyzeSingleFile = async (req, res) => {
         file.keyFindings = analysis.keyFindings;
         file.keywords = analysis.keywords;
         file.wordCount = analysis.wordCount;
+        file.totalChars = analysis.totalChars;
+        file.analyzedChars = analysis.analyzedChars;
+        file.anomalies = analysis.anomalies;
         file.category = analysis.category;
         file.aiAnalyzed = analysis.aiAnalyzed;
         file.aiError = analysis.aiError;
@@ -494,6 +541,9 @@ const multipleFileUpload = async (req, res) => {
                 keyFindings: analysis.keyFindings,
                 keywords: analysis.keywords,
                 wordCount: analysis.wordCount,
+                totalChars: analysis.totalChars,
+                analyzedChars: analysis.analyzedChars,
+                anomalies: analysis.anomalies,
                 category: analysis.category,
                 aiAnalyzed: analysis.aiAnalyzed,
                 aiError: analysis.aiError
@@ -595,7 +645,7 @@ const deleteMultipleFile = async (req, res) => {
             }
         }
         await MultipleFile.findByIdAndDelete(req.params.id);
-        res.status(200).send({ message: 'Batch deleted successfully', id: req.params.id });
+        res.status(200).json({ message: 'Batch deleted successfully', id: req.params.id });
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
