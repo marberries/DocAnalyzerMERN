@@ -55,6 +55,10 @@ const singleFileSchema = new Schema({
         type: [String],
         default: []
     },
+    extractedEntities: {
+        type: [String],
+        default: []
+    },
     category: {
         type: String,
         default: 'General Document'
