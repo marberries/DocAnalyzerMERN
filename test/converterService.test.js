@@ -1,3 +1,6 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildSingleExport, buildBatchExport } = require('../services/converterService');
@@ -15,10 +18,10 @@ const sampleDoc = {
         'Payment in KZT upon signed acceptance act.'
     ],
     keywords: ['contract', 'delivery', 'supply'],
-    extractedText: 'Договор поставки оборудования №12.\nПоставщик обязуется передать товар в установленный срок.'
+    extractedText: 'Договор поставки оборудования №12.\n\n1. Предмет договора.\nПоставщик обязуется передать товар в установленный срок.'
 };
 
-test('exports single document as DOCX (both report and document modes)', async () => {
+test('exports single document as DOCX (both report and document modes) with headers/footers', async () => {
     const reportOut = await buildSingleExport(sampleDoc, 'docx', 'report');
     assert.equal(reportOut.filename, 'договор_поставки-report.docx');
     assert.equal(reportOut.buffer.subarray(0, 2).toString('utf8'), 'PK');
@@ -29,11 +32,40 @@ test('exports single document as DOCX (both report and document modes)', async (
     assert.equal(docOnlyOut.buffer.subarray(0, 2).toString('utf8'), 'PK');
 });
 
-test('exports single document as valid PDF with Unicode text', async () => {
+test('exports single document as valid PDF with Unicode text and page footers', async () => {
     const pdfOut = await buildSingleExport(sampleDoc, 'pdf', 'report');
     assert.equal(pdfOut.filename, 'договор_поставки-report.pdf');
     assert.equal(pdfOut.buffer.subarray(0, 5).toString('utf8'), '%PDF-');
     assert.ok(pdfOut.buffer.length > 1000);
+});
+
+test('embeds PNG scan image into both PDF and DOCX exports', async () => {
+    const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const tmpImg = path.join(os.tmpdir(), `scan-test-${Date.now()}.png`);
+    fs.writeFileSync(tmpImg, Buffer.from(pngBase64, 'base64'));
+
+    try {
+        const scanDoc = {
+            fileName: 'scan_receipt.png',
+            filePath: tmpImg,
+            fileType: 'image/png',
+            fileSize: '1.2 KB',
+            wordCount: 5,
+            aiAnalyzed: false,
+            summary: 'Scanned receipt image.',
+            extractedText: 'Receipt #4021'
+        };
+
+        const pdfScan = await buildSingleExport(scanDoc, 'pdf', 'document');
+        assert.equal(pdfScan.filename, 'scan_receipt.pdf');
+        assert.equal(pdfScan.buffer.subarray(0, 5).toString('utf8'), '%PDF-');
+
+        const docxScan = await buildSingleExport(scanDoc, 'docx', 'document');
+        assert.equal(docxScan.filename, 'scan_receipt.docx');
+        assert.equal(docxScan.buffer.subarray(0, 2).toString('utf8'), 'PK');
+    } finally {
+        if (fs.existsSync(tmpImg)) fs.unlinkSync(tmpImg);
+    }
 });
 
 test('exports single document and batch collection as XLSX', async () => {

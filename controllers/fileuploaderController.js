@@ -39,6 +39,17 @@ const fileSizeFormatter = (bytes, decimal) => {
     return parseFloat((bytes / Math.pow(1000, index)).toFixed(dm)) + ' ' + sizes[index];
 };
 
+const normalizeExtractedText = (raw) => {
+    if (!raw) return '';
+    return String(raw)
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .replace(/[^\S\n]+/g, ' ')
+        .replace(/ *\n */g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+};
+
 const extractDocumentContent = async (filePath, mimeType, originalName) => {
     let text = '';
     try {
@@ -65,7 +76,7 @@ const extractDocumentContent = async (filePath, mimeType, originalName) => {
     } catch (err) {
         console.error('Extraction error:', err.message);
     }
-    return text.replace(/\s+/g, ' ').trim();
+    return normalizeExtractedText(text);
 };
 
 const buildLocalSummary = (cleanText, originalName) => {
@@ -364,7 +375,7 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
                     keyFindings = parsed.keyFindings.slice(0, 4);
                 }
                 if (!finalText && parsed.ocrText) {
-                    finalText = parsed.ocrText;
+                    finalText = normalizeExtractedText(parsed.ocrText);
                 }
                 aiAnalyzed = true;
                 aiError = '';
@@ -584,7 +595,7 @@ const deleteMultipleFile = async (req, res) => {
             }
         }
         await MultipleFile.findByIdAndDelete(req.params.id);
-        res.status(200).json({ message: 'Batch deleted successfully', id: req.params.id });
+        res.status(200).send({ message: 'Batch deleted successfully', id: req.params.id });
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
@@ -616,12 +627,15 @@ const exportSingleFile = async (req, res) => {
         }
 
         const docData = file.toObject ? file.toObject() : { ...file };
-        if ((!docData.extractedText || !docData.extractedText.trim()) && docData.filePath) {
-            docData.extractedText = await extractDocumentContent(
+        if (docData.filePath && !(docData.fileType || '').startsWith('image/')) {
+            const fullDiskText = await extractDocumentContent(
                 docData.filePath,
                 docData.fileType,
                 docData.fileName
             );
+            if (fullDiskText && fullDiskText.trim()) {
+                docData.extractedText = fullDiskText;
+            }
         }
 
         const format = req.query.format || 'docx';

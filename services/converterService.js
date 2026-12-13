@@ -12,7 +12,12 @@ const {
     TableRow,
     TableCell,
     WidthType,
-    BorderStyle
+    BorderStyle,
+    Header,
+    Footer,
+    PageNumber,
+    AlignmentType,
+    ImageRun
 } = require('docx');
 
 const SINGLE_FORMATS = new Set(['docx', 'pdf', 'xlsx']);
@@ -61,7 +66,8 @@ const formatDateLabel = (value) => {
 const splitParagraphs = (text) => {
     if (!text || !String(text).trim()) return [];
     return String(text)
-        .split(/\r?\n+/)
+        .replace(/\r\n/g, '\n')
+        .split(/\n+/)
         .map((line) => line.trim())
         .filter(Boolean);
 };
@@ -70,6 +76,120 @@ const buildContentDisposition = (filename) => {
     const asciiFallback = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
     const encoded = encodeURIComponent(filename);
     return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
+};
+
+const parseImageDimensions = (buffer, ext) => {
+    try {
+        if (ext === 'png' && buffer.length >= 24 && buffer.toString('ascii', 1, 4) === 'PNG') {
+            const width = buffer.readUInt32BE(16);
+            const height = buffer.readUInt32BE(20);
+            if (width > 0 && height > 0) return { width, height };
+        }
+        if ((ext === 'jpg' || ext === 'jpeg') && buffer.length >= 4 && buffer[0] === 0xff && buffer[1] === 0xd8) {
+            let offset = 2;
+            while (offset + 9 < buffer.length) {
+                if (buffer[offset] !== 0xff) {
+                    offset += 1;
+                    continue;
+                }
+                const marker = buffer[offset + 1];
+                if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+                    const height = buffer.readUInt16BE(offset + 5);
+                    const width = buffer.readUInt16BE(offset + 7);
+                    if (width > 0 && height > 0) return { width, height };
+                    break;
+                }
+                const segmentLength = buffer.readUInt16BE(offset + 2);
+                if (segmentLength < 2) break;
+                offset += 2 + segmentLength;
+            }
+        }
+    } catch (ignored) { /* fall back to default dimensions */ }
+    return { width: 480, height: 340 };
+};
+
+const resolveEmbeddableImage = (doc) => {
+    if (!doc || !doc.filePath) return null;
+    const mime = String(doc.fileType || '').toLowerCase();
+    const name = String(doc.fileName || '').toLowerCase();
+    let ext = null;
+    if (mime === 'image/png' || name.endsWith('.png')) ext = 'png';
+    else if (mime === 'image/jpeg' || mime === 'image/jpg' || name.endsWith('.jpg') || name.endsWith('.jpeg')) ext = 'jpg';
+    if (!ext) return null;
+
+    const absPath = path.resolve(doc.filePath);
+    if (!fs.existsSync(absPath)) return null;
+
+    const buffer = fs.readFileSync(absPath);
+    const rawDims = parseImageDimensions(buffer, ext);
+    const maxWidth = 480;
+    const maxHeight = 620;
+    const scale = Math.min(maxWidth / rawDims.width, maxHeight / rawDims.height, 1);
+
+    return {
+        absPath,
+        buffer,
+        ext,
+        width: Math.max(40, Math.round(rawDims.width * scale)),
+        height: Math.max(40, Math.round(rawDims.height * scale))
+    };
+};
+
+const buildDocxSection = (headerLabel, children) => ({
+    properties: {},
+    headers: {
+        default: new Header({
+            children: [
+                new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    children: [
+                        new TextRun({
+                            text: `${headerLabel} · DocAnalyzer`,
+                            size: 16,
+                            color: '605E5C',
+                            font: 'Calibri'
+                        })
+                    ]
+                })
+            ]
+        })
+    },
+    footers: {
+        default: new Footer({
+            children: [
+                new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    children: [
+                        new TextRun({ text: 'Page ', size: 16, color: '605E5C', font: 'Calibri' }),
+                        new TextRun({ children: [PageNumber.CURRENT], size: 16, color: '605E5C', font: 'Calibri' }),
+                        new TextRun({ text: ' of ', size: 16, color: '605E5C', font: 'Calibri' }),
+                        new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 16, color: '605E5C', font: 'Calibri' })
+                    ]
+                })
+            ]
+        })
+    },
+    children
+});
+
+const applyPdfPageFooters = (pdf, regularFont, label) => {
+    const range = pdf.bufferedPageRange();
+    const shortLabel = label.length > 52 ? label.slice(0, 49) + '...' : label;
+    for (let i = range.start; i < range.start + range.count; i++) {
+        pdf.switchToPage(i);
+        const savedBottom = pdf.page.margins.bottom;
+        pdf.page.margins.bottom = 0;
+        pdf.font(regularFont)
+            .fontSize(8.5)
+            .fillColor('#605e5c')
+            .text(
+                `${shortLabel}   |   Page ${i + 1} of ${range.count}`,
+                50,
+                pdf.page.height - 32,
+                { width: pdf.page.width - 100, align: 'right' }
+            );
+        pdf.page.margins.bottom = savedBottom;
+    }
 };
 
 const makeDocxTableCell = (text, bold = false, widthPct = null) => {
@@ -103,6 +223,7 @@ const makeDocxTableCell = (text, bold = false, widthPct = null) => {
 const generateSingleDocx = async (doc, mode) => {
     const title = doc.fileName || 'Untitled Document';
     const textBlocks = splitParagraphs(doc.extractedText);
+    const embeddedImage = resolveEmbeddableImage(doc);
     const children = [];
 
     if (mode === 'document') {
@@ -114,7 +235,25 @@ const generateSingleDocx = async (doc, mode) => {
             })
         );
 
-        if (textBlocks.length === 0) {
+        if (embeddedImage) {
+            children.push(
+                new Paragraph({
+                    spacing: { after: 180 },
+                    children: [
+                        new ImageRun({
+                            type: embeddedImage.ext,
+                            data: embeddedImage.buffer,
+                            transformation: {
+                                width: embeddedImage.width,
+                                height: embeddedImage.height
+                            }
+                        })
+                    ]
+                })
+            );
+        }
+
+        if (textBlocks.length === 0 && !embeddedImage) {
             children.push(
                 new Paragraph({
                     children: [new TextRun({ text: 'No plain text content extracted from this file.', size: 22, font: 'Calibri' })]
@@ -208,6 +347,29 @@ const generateSingleDocx = async (doc, mode) => {
             );
         }
 
+        if (embeddedImage) {
+            children.push(
+                new Paragraph({
+                    heading: HeadingLevel.HEADING_2,
+                    spacing: { before: 200, after: 100 },
+                    children: [new TextRun({ text: 'Source Document Scan', bold: true, size: 24, font: 'Calibri' })]
+                }),
+                new Paragraph({
+                    spacing: { after: 160 },
+                    children: [
+                        new ImageRun({
+                            type: embeddedImage.ext,
+                            data: embeddedImage.buffer,
+                            transformation: {
+                                width: embeddedImage.width,
+                                height: embeddedImage.height
+                            }
+                        })
+                    ]
+                })
+            );
+        }
+
         children.push(
             new Paragraph({
                 heading: HeadingLevel.HEADING_2,
@@ -235,14 +397,14 @@ const generateSingleDocx = async (doc, mode) => {
     }
 
     const wordDoc = new Document({
-        sections: [{ properties: {}, children }]
+        sections: [buildDocxSection(title, children)]
     });
 
     return Packer.toBuffer(wordDoc);
 };
 
 const generateSinglePdf = (doc, mode) => new Promise((resolve, reject) => {
-    const pdf = new PDFDocument({ margin: 50, size: 'A4' });
+    const pdf = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
     const chunks = [];
     pdf.on('data', (chunk) => chunks.push(chunk));
     pdf.on('end', () => resolve(Buffer.concat(chunks)));
@@ -256,12 +418,23 @@ const generateSinglePdf = (doc, mode) => new Promise((resolve, reject) => {
 
     const title = doc.fileName || 'Untitled Document';
     const textBlocks = splitParagraphs(doc.extractedText);
+    const embeddedImage = resolveEmbeddableImage(doc);
 
     if (mode === 'document') {
         pdf.font(boldFont).fontSize(16).fillColor('#1b1a19').text(stripExtension(title), { align: 'left' });
         pdf.moveDown(0.8);
+
+        if (embeddedImage) {
+            try {
+                pdf.image(embeddedImage.absPath, { fit: [495, 560], align: 'center' });
+                pdf.moveDown(0.8);
+            } catch (imgErr) {
+                console.warn('PDF image embed skipped:', imgErr.message);
+            }
+        }
+
         pdf.font(regularFont).fontSize(11).fillColor('#242424');
-        if (textBlocks.length === 0) {
+        if (textBlocks.length === 0 && !embeddedImage) {
             pdf.text('No plain text content extracted from this file.');
         } else {
             for (const block of textBlocks) {
@@ -300,6 +473,17 @@ const generateSinglePdf = (doc, mode) => new Promise((resolve, reject) => {
             pdf.moveDown(0.7);
         }
 
+        if (embeddedImage) {
+            pdf.font(boldFont).fontSize(11).fillColor('#1b1a19').text('SOURCE DOCUMENT SCAN');
+            pdf.moveDown(0.3);
+            try {
+                pdf.image(embeddedImage.absPath, { fit: [495, 420], align: 'center' });
+                pdf.moveDown(0.7);
+            } catch (imgErr) {
+                console.warn('PDF image embed skipped:', imgErr.message);
+            }
+        }
+
         pdf.font(boldFont).fontSize(11).fillColor('#1b1a19').text('EXTRACTED DOCUMENT TEXT');
         pdf.moveDown(0.3);
         pdf.font(regularFont).fontSize(10).fillColor('#242424');
@@ -313,6 +497,7 @@ const generateSinglePdf = (doc, mode) => new Promise((resolve, reject) => {
         }
     }
 
+    applyPdfPageFooters(pdf, regularFont, title);
     pdf.end();
 });
 
@@ -462,11 +647,12 @@ const generateBatchXlsx = async (batch) => {
 
 const generateBatchDocx = async (batch) => {
     const files = Array.isArray(batch.files) ? batch.files : [];
+    const batchTitle = batch.title || 'Document Batch';
     const children = [
         new Paragraph({
             heading: HeadingLevel.HEADING_1,
             spacing: { after: 120 },
-            children: [new TextRun({ text: `Batch Collection Report: ${batch.title || 'Document Batch'}`, bold: true, size: 30, font: 'Calibri' })]
+            children: [new TextRun({ text: `Batch Collection Report: ${batchTitle}`, bold: true, size: 30, font: 'Calibri' })]
         }),
         new Paragraph({
             spacing: { after: 160 },
@@ -520,14 +706,14 @@ const generateBatchDocx = async (batch) => {
     });
 
     const wordDoc = new Document({
-        sections: [{ properties: {}, children }]
+        sections: [buildDocxSection(batchTitle, children)]
     });
 
     return Packer.toBuffer(wordDoc);
 };
 
 const generateBatchPdf = (batch) => new Promise((resolve, reject) => {
-    const pdf = new PDFDocument({ margin: 50, size: 'A4' });
+    const pdf = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
     const chunks = [];
     pdf.on('data', (chunk) => chunks.push(chunk));
     pdf.on('end', () => resolve(Buffer.concat(chunks)));
@@ -540,10 +726,11 @@ const generateBatchPdf = (batch) => new Promise((resolve, reject) => {
     if (fonts.bold) pdf.registerFont('UnicodeBold', fonts.bold);
 
     const files = Array.isArray(batch.files) ? batch.files : [];
+    const batchTitle = batch.title || 'Document Batch';
 
     pdf.font(boldFont).fontSize(16).fillColor('#0f6cbd').text('Batch Collection Report');
     pdf.moveDown(0.2);
-    pdf.font(boldFont).fontSize(13).fillColor('#1b1a19').text(batch.title || 'Document Batch');
+    pdf.font(boldFont).fontSize(13).fillColor('#1b1a19').text(batchTitle);
     pdf.moveDown(0.3);
     pdf.font(regularFont).fontSize(10).fillColor('#605e5c').text(
         `Files: ${files.length}  |  Created: ${formatDateLabel(batch.createdAt)}`
@@ -567,6 +754,7 @@ const generateBatchPdf = (batch) => new Promise((resolve, reject) => {
         pdf.moveDown(0.6);
     });
 
+    applyPdfPageFooters(pdf, regularFont, batchTitle);
     pdf.end();
 });
 
