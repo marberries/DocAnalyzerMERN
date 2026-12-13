@@ -10,6 +10,8 @@ const {
     deleteSingleFile,
     deleteMultipleFile,
     getSingleFileById,
+    exportSingleFile,
+    exportMultipleFile,
     getStats
 } = require("../controllers/fileuploaderController");
 
@@ -21,6 +23,8 @@ router.post("/reanalyze/:id", aiRateLimiter, reanalyzeSingleFile);
 router.post("/multipleFiles", aiRateLimiter, upload.array("files"), multipleFileUpload);
 router.get("/getSingleFiles", getallSingleFiles);
 router.get("/getMultipleFiles", getallMultipleFiles);
+router.get("/singleFile/:id/export", exportSingleFile);
+router.get("/multipleFiles/:id/export", exportMultipleFile);
 router.get("/singleFile/:id", getSingleFileById);
 router.delete("/multipleFiles/:id", deleteMultipleFile);
 router.delete("/:id", deleteSingleFile);

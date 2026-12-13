@@ -1,13 +1,11 @@
 /**
  * fileuploaderController.js
- * Handles document upload and analysis:
+ * Handles document upload, analysis, and multi-format export:
  *  - single file upload (POST /singleFile)
  *  - batch upload (POST /multipleFiles)
  *  - re-analysis (POST /reanalyze/:id)
+ *  - multi-format export (GET /singleFile/:id/export and GET /multipleFiles/:id/export)
  *  - deletion (DELETE /:id and DELETE /multipleFiles/:id)
- * Extracts text (PDF/DOCX/TXT/JSON), builds a summary with Gemini
- * (local fallback when the API is unavailable), extracts keywords
- * and assigns a topic category.
  */
 
 const fs = require('fs');
@@ -18,6 +16,11 @@ const pdfParse = require('pdf-parse');
 const mammoth = require('mammoth');
 const SingleFile = require('../models/singlefile');
 const MultipleFile = require('../models/multiplefile');
+const {
+    buildSingleExport,
+    buildBatchExport,
+    buildContentDisposition
+} = require('../services/converterService');
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -602,6 +605,62 @@ const getSingleFileById = async (req, res) => {
     }
 };
 
+const exportSingleFile = async (req, res) => {
+    try {
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ error: 'Invalid document ID' });
+        }
+        const file = await SingleFile.findById(req.params.id);
+        if (!file) {
+            return res.status(404).json({ error: 'Document not found' });
+        }
+
+        const docData = file.toObject ? file.toObject() : { ...file };
+        if ((!docData.extractedText || !docData.extractedText.trim()) && docData.filePath) {
+            docData.extractedText = await extractDocumentContent(
+                docData.filePath,
+                docData.fileType,
+                docData.fileName
+            );
+        }
+
+        const format = req.query.format || 'docx';
+        const mode = req.query.mode || 'report';
+        const { buffer, contentType, filename } = await buildSingleExport(docData, format, mode);
+
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Content-Disposition', buildContentDisposition(filename));
+        res.setHeader('Content-Length', buffer.length);
+        return res.status(200).send(buffer);
+    } catch (error) {
+        const status = error.statusCode || 400;
+        return res.status(status).json({ error: error.message });
+    }
+};
+
+const exportMultipleFile = async (req, res) => {
+    try {
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ error: 'Invalid batch ID' });
+        }
+        const batch = await MultipleFile.findById(req.params.id);
+        if (!batch) {
+            return res.status(404).json({ error: 'Batch not found' });
+        }
+
+        const format = req.query.format || 'xlsx';
+        const { buffer, contentType, filename } = await buildBatchExport(batch, format);
+
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Content-Disposition', buildContentDisposition(filename));
+        res.setHeader('Content-Length', buffer.length);
+        return res.status(200).send(buffer);
+    } catch (error) {
+        const status = error.statusCode || 400;
+        return res.status(status).json({ error: error.message });
+    }
+};
+
 const getStats = async (req, res) => {
     try {
         const [totalDocuments, totalBatches, aiAnalyzedCount, categoryBreakdown, wordAgg] = await Promise.all([
@@ -638,5 +697,7 @@ module.exports = {
     deleteSingleFile,
     deleteMultipleFile,
     getSingleFileById,
+    exportSingleFile,
+    exportMultipleFile,
     getStats
 };
