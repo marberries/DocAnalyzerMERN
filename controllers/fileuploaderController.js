@@ -638,24 +638,28 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
                     const chunkKeywords = [];
                     let maxEnd = 0;
                     for (const ch of chunks) {
-                        const chunkPrompt = `Analyze part ${ch.index}/${chunks.length} of document "${originalName}". Return ONLY valid JSON: {"summary":"1-2 concise sentences in English","category":"Legal / Contract | Financial Report | Academic / Research | Technical Documentation | General Document","keywords":["up to 4 lowercase English tags"],"keyFindings":["2 concrete factual takeaways in English"]}\n\nPart content:\n${ch.content}`;
-                        const rawChunk = await requestGeminiAnalysis(ai, apiKey, chunkPrompt);
-                        const cleanChunk = rawChunk.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
-                        const parsedChunk = JSON.parse(cleanChunk);
-                        if (parsedChunk.summary) chunkSummaries.push(parsedChunk.summary.trim());
-                        if (Array.isArray(parsedChunk.keyFindings)) {
-                            for (const f of parsedChunk.keyFindings) {
-                                if (f && !chunkFindings.includes(String(f).trim())) chunkFindings.push(String(f).trim());
+                        try {
+                            const chunkPrompt = `Analyze part ${ch.index}/${chunks.length} of document "${originalName}". Return ONLY valid JSON: {"summary":"1-2 concise sentences in English","category":"Legal / Contract | Financial Report | Academic / Research | Technical Documentation | General Document","keywords":["up to 4 lowercase English tags"],"keyFindings":["2 concrete factual takeaways in English"]}\n\nPart content:\n${ch.content}`;
+                            const rawChunk = await requestGeminiAnalysis(ai, apiKey, chunkPrompt);
+                            const cleanChunk = rawChunk.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+                            const parsedChunk = JSON.parse(cleanChunk);
+                            if (parsedChunk.summary) chunkSummaries.push(parsedChunk.summary.trim());
+                            if (Array.isArray(parsedChunk.keyFindings)) {
+                                for (const f of parsedChunk.keyFindings) {
+                                    if (f && !chunkFindings.includes(String(f).trim())) chunkFindings.push(String(f).trim());
+                                }
                             }
-                        }
-                        if (Array.isArray(parsedChunk.keywords)) {
-                            for (const kw of parsedChunk.keywords) {
-                                const norm = String(kw).toLowerCase().trim();
-                                if (norm && !chunkKeywords.includes(norm)) chunkKeywords.push(norm);
+                            if (Array.isArray(parsedChunk.keywords)) {
+                                for (const kw of parsedChunk.keywords) {
+                                    const norm = String(kw).toLowerCase().trim();
+                                    if (norm && !chunkKeywords.includes(norm)) chunkKeywords.push(norm);
+                                }
                             }
+                            if (parsedChunk.category) category = parsedChunk.category;
+                            if (ch.end > maxEnd) maxEnd = ch.end;
+                        } catch (chunkErr) {
+                            console.warn(`Chunk ${ch.index}/${chunks.length} analysis skipped:`, chunkErr.message);
                         }
-                        if (parsedChunk.category) category = parsedChunk.category;
-                        if (ch.end > maxEnd) maxEnd = ch.end;
                     }
                     const reducePrompt = `${instruction}\n\nFilename: ${originalName}\nSynthesize from multi-part summaries:\n${chunkSummaries.join(" ")}\nKey points:\n${chunkFindings.join(" ; ")}`;
                     contentsPayload = reducePrompt;
