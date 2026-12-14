@@ -67,4 +67,17 @@ describe("document context and contextual metrics", () => {
     assert.equal(filtered.length, 1);
     assert.equal(filtered[0].label, "Email");
   });
+  it("handles empty or whitespace-only text safely", () => {
+    assert.equal(inferDocumentContext("", ""), "general");
+    assert.equal(inferDocumentContext("   \n\t  ", "General Document"), "general");
+    assert.equal(inferContextualMetrics("", "General Document", []).length, 0);
+    assert.equal(inferContextualMetrics("   ", "General Document", []).length, 0);
+  });
+
+  it("extracts fallback currency amount when context is non-travel and non-resume", () => {
+    const note = "Project status update: monthly cloud hosting costs EUR 450.00 across staging.";
+    const metrics = inferContextualMetrics(note, "General Document", []);
+    assert.ok(metrics.some((m) => m.label === "Detected Amount" && m.value === "EUR 450.00"));
+  });
+
 });
