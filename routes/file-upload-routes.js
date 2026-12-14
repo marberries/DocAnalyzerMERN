@@ -21,6 +21,7 @@ const router = express.Router();
 router.get("/stats", getStats);
 router.post("/singleFile", aiRateLimiter, upload.single("file"), singleFileUpload);
 router.post("/reanalyze/:id", aiRateLimiter, reanalyzeSingleFile);
+router.post("/compare", compareDocuments);
 router.post("/multipleFiles", aiRateLimiter, upload.array("files"), multipleFileUpload);
 router.get("/getSingleFiles", getallSingleFiles);
 router.get("/getMultipleFiles", getallMultipleFiles);
