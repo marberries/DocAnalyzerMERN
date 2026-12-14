@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
+const { createRequire } = require("node:module");
 
 function loadControllerHelpers() {
   const filePath = path.join(__dirname, "..", "controllers", "fileuploaderController.js");
@@ -11,7 +12,13 @@ function loadControllerHelpers() {
   const idx = code.indexOf(marker);
   assert.ok(idx > 0, "Expected analyzeDocument marker in controller");
   const slice = code.slice(0, idx);
+  const localRequire = createRequire(filePath);
   const sandbox = {
+    require: localRequire,
+    module: { exports: {} },
+    exports: {},
+    __filename: filePath,
+    __dirname: path.dirname(filePath),
     console,
     RegExp,
     String,
