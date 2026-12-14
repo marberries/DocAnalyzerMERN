@@ -535,7 +535,7 @@ function inferContextualMetrics(text, category, parsedMetrics) {
         if (periodMatch) {
             metrics.push({ label: "Timeline", value: periodMatch[0], unit: "period", kind: "resume" });
         }
-        const phoneMatch = srcText.match(/(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/);
+        const phoneMatch = srcText.match(/(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?){2,3}\d{2,4}/);
         if (phoneMatch) {
             metrics.push({ label: "Contact Phone", value: phoneMatch[0].trim(), unit: "contact", kind: "resume" });
         }
