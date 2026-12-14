@@ -461,6 +461,44 @@ function buildOverlappingChunks(text, chunkSize = AI_CONTEXT_CHAR_LIMIT, overlap
     return chunks;
 }
 
+function inferContextualMetrics(text, category, parsedMetrics) {
+    if (Array.isArray(parsedMetrics) && parsedMetrics.length > 0) {
+        const cleaned = parsedMetrics
+            .filter((m) => m && m.label && m.value !== undefined && m.value !== null && String(m.value).trim() !== "")
+            .slice(0, 4)
+            .map((m) => ({
+                label: String(m.label).trim().slice(0, 50),
+                value: String(m.value).trim().slice(0, 50),
+                unit: String(m.unit || "").trim().slice(0, 24),
+                kind: String(m.kind || "metric").trim().slice(0, 24)
+            }));
+        if (cleaned.length > 0) return cleaned;
+    }
+
+    const srcText = String(text || "");
+    if (!srcText) return [];
+
+    const isFlight = /\b(flight|boarding pass|airline|airport|departure|arrival|layover|авиабилет|рейс|вылет|прил[её]т|перел[её]т)\b/i.test(srcText);
+    if (isFlight) {
+        const dur = srcText.match(/\b(\d{1,2})\s*(?:h|hr|hrs|hours?|ч|час(?:а|ов)?)\s*(?:(\d{1,2})\s*(?:m|min|mins|minutes?|м|мин(?:ут(?:ы)?)?))?/i);
+        if (dur) {
+            const val = `${dur[1]}h${dur[2] ? ` ${dur[2]}m` : ""}`;
+            return [{ label: "Flight Duration", value: val, unit: "time", kind: "flight" }];
+        }
+    }
+
+    if (category === "Financial Report") {
+        const amounts = Array.from(
+            srcText.matchAll(/(?:[$€£]|USD|EUR|PLN|KZT|RUB)\s*\d[\d,\s.]*|\d[\d,\s.]*\s*(?:USD|EUR|PLN|KZT|RUB|\$|€|£)/gi)
+        ).map((m) => m[0].trim());
+        if (amounts.length > 0) {
+            return [{ label: "Detected Amount", value: amounts[0], unit: "currency", kind: "finance" }];
+        }
+    }
+
+    return [];
+}
+
 const analyzeDocument = async (filePath, mimeType, extractedText, originalName) => {
     const words = extractedText
         ? extractedText.split(/\s+/).filter((w) => w.length > 0)
@@ -479,6 +517,8 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
         category = 'Technical Documentation';
     }
 
+    let documentContext = 'general';
+    let contextualMetrics = [];
     let summary = buildLocalSummary(extractedText, originalName);
     let keywords = extractLocalKeywords(extractedText);
     let keyFindings = [];
@@ -502,6 +542,8 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
   "category": "Choose strictly one: Legal / Contract, Financial Report, Academic / Research, Technical Documentation, General Document",
   "keywords": ["5 to 6 concise English topic tags in lowercase"],
   "keyFindings": ["3 specific factual takeaways in English extracted from the document"],
+  "documentContext": "flight_itinerary | financial_billing | legal_contract | technical_spec | academic_paper | general",
+  "contextualMetrics": [{"label":"short label","value":"key figure or duration","unit":"optional unit","kind":"flight|finance|metric"}],
   "ocrText": "If input is an image without extracted text, transcribe the visible text; otherwise leave empty string"
 }`;
 
@@ -577,6 +619,8 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
                 const parsed = JSON.parse(cleanJson);
                 if (parsed.summary) summary = parsed.summary;
                 if (parsed.category) category = parsed.category;
+                if (parsed.documentContext) documentContext = String(parsed.documentContext).trim();
+                contextualMetrics = inferContextualMetrics(finalText || extractedText, category, parsed.contextualMetrics);
                 if (Array.isArray(parsed.keywords) && parsed.keywords.length > 0) {
                     keywords = parsed.keywords.slice(0, 6).map((k) => String(k).toLowerCase());
                 }
@@ -607,8 +651,13 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
 
     const extractedEntities = extractDocumentEntities(finalText);
     const structureUnits = buildStructureUnits(finalText);
+    if (contextualMetrics.length === 0) {
+        contextualMetrics = inferContextualMetrics(finalText, category, []);
+    }
 
     return {
+        documentContext,
+        contextualMetrics,
         summary,
         keyFindings,
         extractedEntities,
@@ -648,6 +697,8 @@ const singleFileUpload = async (req, res) => {
             fileSize: fileSizeFormatter(req.file.size, 2),
             fileHash,
             extractedText: (analysis.extractedText || '').slice(0, 15000),
+            documentContext: analysis.documentContext || 'general',
+            contextualMetrics: analysis.contextualMetrics || [],
             summary: analysis.summary,
             keyFindings: analysis.keyFindings,
             keywords: analysis.keywords,
@@ -689,6 +740,8 @@ const reanalyzeSingleFile = async (req, res) => {
         const analysis = await analyzeDocument(file.filePath, file.fileType, rawText, file.fileName);
 
         file.extractedText = (analysis.extractedText || '').slice(0, 15000);
+        file.documentContext = analysis.documentContext || 'general';
+        file.contextualMetrics = analysis.contextualMetrics || [];
         file.summary = analysis.summary;
         file.keyFindings = analysis.keyFindings;
         file.keywords = analysis.keywords;
@@ -729,6 +782,8 @@ const multipleFileUpload = async (req, res) => {
                 fileType: element.mimetype,
                 fileSize: fileSizeFormatter(element.size, 2),
                 extractedText: (analysis.extractedText || '').slice(0, 8000),
+                documentContext: analysis.documentContext || 'general',
+                contextualMetrics: analysis.contextualMetrics || [],
                 summary: analysis.summary,
                 keyFindings: analysis.keyFindings,
                 keywords: analysis.keywords,

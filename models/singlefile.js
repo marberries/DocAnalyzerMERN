@@ -68,6 +68,19 @@ const singleFileSchema = new Schema({
         }],
         default: []
     },
+    documentContext: {
+        type: String,
+        default: 'general'
+    },
+    contextualMetrics: {
+        type: [{
+            label: String,
+            value: String,
+            unit: String,
+            kind: String
+        }],
+        default: []
+    },
     category: {
         type: String,
         default: 'General Document'
