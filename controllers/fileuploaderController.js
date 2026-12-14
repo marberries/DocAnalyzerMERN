@@ -463,6 +463,30 @@ function buildOverlappingChunks(text, chunkSize = AI_CONTEXT_CHAR_LIMIT, overlap
     return chunks;
 }
 
+function inferDocumentContext(text, category = "") {
+    const sample = String(text || "");
+    const lower = (sample + " " + String(category || "")).toLowerCase();
+    if (/\b(ticket|saver day pass|sbb|train|rail|railway|ga travelcard|flight|boarding pass|airline|departure|arrival|билет|поезд|жд|рейс|вылет|прил[её]т|маршрут)\b/i.test(lower)) {
+        return "travel";
+    }
+    if (/\b(resume|curriculum vitae|\bcv\b|experience|education|skills|work history|employment|резюме|опыт работы|навыки|образование|помощник руководителя)\b/i.test(lower)) {
+        return "resume";
+    }
+    if (/\b(invoice|payment|budget|vat|tax|total|amount|balance|сч[её]т|оплата|бюджет|ндс|сумма|баланс)\b/i.test(lower) || /\b(CHF|USD|EUR|GBP|RUB|KZT|PLN)\s*\d/i.test(sample)) {
+        return "financial";
+    }
+    if (/\b(contract|agreement|clause|terms|tariff|liability|refund|договор|соглашение|условия|тариф|возврат)\b/i.test(lower)) {
+        return "legal";
+    }
+    if (/\b(api|server|database|architecture|endpoint|schema|deploy|kubernetes|react|node)\b/i.test(lower)) {
+        return "technical";
+    }
+    if (/\b(research|university|algorithm|experiment|methodology|abstract|исследование|университет|алгоритм)\b/i.test(lower)) {
+        return "academic";
+    }
+    return "general";
+}
+
 function inferContextualMetrics(text, category, parsedMetrics) {
     if (Array.isArray(parsedMetrics) && parsedMetrics.length > 0) {
         const cleaned = parsedMetrics
@@ -519,7 +543,7 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
         category = 'Technical Documentation';
     }
 
-    let documentContext = 'general';
+    let documentContext = inferDocumentContext(extractedText, category);
     let contextualMetrics = [];
     let summary = buildLocalSummary(extractedText, originalName);
     let keywords = extractLocalKeywords(extractedText);
