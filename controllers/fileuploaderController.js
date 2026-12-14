@@ -488,38 +488,71 @@ function inferDocumentContext(text, category = "") {
 }
 
 function inferContextualMetrics(text, category, parsedMetrics) {
+    const srcText = String(text || "");
+    const detectedContext = inferDocumentContext(srcText, category);
+
     if (Array.isArray(parsedMetrics) && parsedMetrics.length > 0) {
         const cleaned = parsedMetrics
             .filter((m) => m && m.label && m.value !== undefined && m.value !== null && String(m.value).trim() !== "")
+            .filter((m) => !/fraternity/i.test(String(m.label) + " " + String(m.value)))
             .slice(0, 4)
             .map((m) => ({
                 label: String(m.label).trim().slice(0, 50),
                 value: String(m.value).trim().slice(0, 50),
                 unit: String(m.unit || "").trim().slice(0, 24),
-                kind: String(m.kind || "metric").trim().slice(0, 24)
+                kind: String(m.kind || detectedContext || "metric").trim().slice(0, 24)
             }));
         if (cleaned.length > 0) return cleaned;
     }
 
-    const srcText = String(text || "");
     if (!srcText) return [];
 
-    const isFlight = /\b(flight|boarding pass|airline|airport|departure|arrival|layover|авиабилет|рейс|вылет|прил[её]т|перел[её]т)\b/i.test(srcText);
-    if (isFlight) {
-        const dur = srcText.match(/\b(\d{1,2})\s*(?:h|hr|hrs|hours?|ч|час(?:а|ов)?)\s*(?:(\d{1,2})\s*(?:m|min|mins|minutes?|м|мин(?:ут(?:ы)?)?))?/i);
-        if (dur) {
-            const val = `${dur[1]}h${dur[2] ? ` ${dur[2]}m` : ""}`;
-            return [{ label: "Flight Duration", value: val, unit: "time", kind: "flight" }];
+    if (detectedContext === "travel") {
+        const metrics = [];
+        const fareMatch = srcText.match(/\b(CHF|EUR|USD|GBP|KZT|RUB|PLN)\s*\d+(?:[.,]\d{2})?\b/i);
+        if (fareMatch) {
+            metrics.push({ label: "Ticket Fare", value: fareMatch[0].toUpperCase(), unit: "fare", kind: "travel" });
         }
+        const validMatch = srcText.match(/\b(?:Valid|Date|Departure)[:\s]+(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/i)
+            || srcText.match(/\b(\d{2}\.\d{2}\.\d{4})\b/);
+        if (validMatch) {
+            metrics.push({ label: "Travel Date", value: validMatch[1], unit: "date", kind: "travel" });
+        }
+        const ticketIdMatch = srcText.match(/\b(?:Ticket-ID|Order no\.?|PNR|Booking)[:\s#]*([A-Z0-9-]{5,20})\b/i);
+        if (ticketIdMatch) {
+            metrics.push({ label: "Reference ID", value: ticketIdMatch[1], unit: "id", kind: "travel" });
+        }
+        const vatMatch = srcText.match(/\b(\d+(?:[.,]\d+)?%)\s*VAT\b/i);
+        if (vatMatch && metrics.length < 4) {
+            metrics.push({ label: "Included VAT", value: vatMatch[1], unit: "tax", kind: "travel" });
+        }
+        if (metrics.length > 0) return metrics.slice(0, 4);
     }
 
-    if (category === "Financial Report") {
-        const amounts = Array.from(
-            srcText.matchAll(/(?:[$€£]|USD|EUR|PLN|KZT|RUB)\s*\d[\d,\s.]*|\d[\d,\s.]*\s*(?:USD|EUR|PLN|KZT|RUB|\$|€|£)/gi)
-        ).map((m) => m[0].trim());
-        if (amounts.length > 0) {
-            return [{ label: "Detected Amount", value: amounts[0], unit: "currency", kind: "finance" }];
+    if (detectedContext === "resume") {
+        const metrics = [];
+        const periodMatch = srcText.match(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z.]*\s+20\d{2}\s*[–—-]\s*(?:Present|Current|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z.]*\s+20\d{2})\b/i);
+        if (periodMatch) {
+            metrics.push({ label: "Timeline", value: periodMatch[0], unit: "period", kind: "resume" });
         }
+        const phoneMatch = srcText.match(/(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/);
+        if (phoneMatch) {
+            metrics.push({ label: "Contact Phone", value: phoneMatch[0].trim(), unit: "contact", kind: "resume" });
+        }
+        const emailMatch = srcText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+        if (emailMatch) {
+            metrics.push({ label: "Email", value: emailMatch[0].trim(), unit: "contact", kind: "resume" });
+        }
+        const wordTotal = srcText.split(/\s+/).filter(Boolean).length;
+        if (wordTotal > 0 && metrics.length < 4) {
+            metrics.push({ label: "Profile Volume", value: String(wordTotal), unit: "words", kind: "resume" });
+        }
+        if (metrics.length > 0) return metrics.slice(0, 4);
+    }
+
+    const amounts = srcText.match(/(?:[$€£¥₽₸]|\bCHF\b|\bUSD\b|\bEUR\b)\s*\d+(?:[.,]\d{2})?/gi);
+    if (amounts && amounts.length > 0) {
+        return [{ label: "Detected Amount", value: amounts[0].trim(), unit: "currency", kind: "financial" }];
     }
 
     return [];
