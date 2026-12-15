@@ -107,7 +107,7 @@ const extractDocumentEntities = (text) => {
     const dateMatches = text.match(/\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/g) || [];
     const moneyMatches = text.match(/(?:\$|€|£|₽|₸)\s?\d[\d\s,.]*|\b\d[\d\s,.]*\s?(?:USD|EUR|GBP|RUB|KZT|PLN)\b/gi) || [];
     for (const item of [...dateMatches, ...moneyMatches]) {
-        const cleaned = String(item).replace(/[,;:s]+$/g, "").trim();
+        const cleaned = String(item).replace(/[\s,;.!?()[\]{}"']+$/g, "").replace(/^[\s,;.!?()[\]{}"']+/g, "").trim();
         if (cleaned.length >= 2 && cleaned.length <= 32) matches.add(cleaned);
         if (matches.size >= 8) break;
     }
