@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "version": "1.2.0",
+  "version": "1.4.6",
   "description": "REST API for multi-format document parsing, Google Gemini AI summarization, semantic classification, and MongoDB metadata registry.",
   "main": "index.js",
   "scripts": {
