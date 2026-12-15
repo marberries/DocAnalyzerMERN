@@ -8,25 +8,10 @@ const { createRequire } = require("node:module");
 function loadControllerHelpers() {
   const filePath = path.resolve(__dirname, "../controllers/fileuploaderController.js");
   const code = fs.readFileSync(filePath, "utf8");
-  const marker = "function buildContextualVisuals";
-  const cutAt = code.indexOf(marker);
+  const cutAt = code.indexOf("function buildContextualVisuals");
   const snippet = cutAt > -1 ? code.slice(0, cutAt) : code;
-  const wrapped = `${snippet}\n;({ normalizeExtractedText, inferDocumentContext, inferContextualMetrics, extractDocumentEntities });`;
-  const sandbox = {
-    console,
-    RegExp,
-    String,
-    Number,
-    Boolean,
-    Array,
-    Object,
-    Set,
-    Map,
-    Math,
-    JSON,
-    Buffer,
-  };
-  return vm.runInNewContext(wrapped, sandbox);
+  const wrapped = snippet + "\n;({ normalizeExtractedText, inferDocumentContext, inferContextualMetrics, extractDocumentEntities });";
+  return vm.runInNewContext(wrapped, { console, RegExp, String, Number, Boolean, Array, Object, Set, Map, Math, JSON, Buffer });
 }
 
 describe("document context and contextual metrics", () => {
