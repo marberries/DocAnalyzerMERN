@@ -40,18 +40,7 @@ const fileSizeFormatter = (bytes, decimal) => {
     return parseFloat((bytes / Math.pow(1000, index)).toFixed(dm)) + ' ' + sizes[index];
 };
 
-const normalizeExtractedText = (raw) => {
-    if (!raw) return '';
-    return String(raw)
-        .replace(/\r\n/g, '\n')
-        .replace(/\r/g, '\n')
-        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/g, '')
-        .replace(/[Ġġ]+/g, ' ')
-        .replace(/[^\S\n]+/g, ' ')
-        .replace(/ *\n */g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-};
+const repairMojibake=(v)=>{if(!v)return "";const t=String(v);if(/[ÐÑ][\u0080-\u00bf]/.test(t)){try{const f=Buffer.from(t,"latin1").toString("utf8");if(!f.includes("\uFFFD"))return f;}catch(_){}}return t;};const normalizeExtractedText=(raw)=>{if(!raw)return "";return String(raw).replace(/\r\n?/g,"\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/g,"").replace(/[Ġġ]+/g," ").replace(/(?:^|\s)[ħĪĩĬĭĮįİıĲĳĴĵĶķĸĹĺĻļĽľĿŀŁłì]+(?=\s|$)/g," ").replace(/(?:\*\s*){3,}/g," ").replace(/[^\S\n]+/g," ").replace(/ *\n */g,"\n").replace(/\n{3,}/g,"\n\n").trim();};
 
 const extractDocumentContent = async (filePath, mimeType, originalName) => {
     let text = '';
@@ -576,7 +565,7 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
         category = 'Technical Documentation';
     }
 
-    let documentContext = inferDocumentContext(extractedText, category);
+    let documentContext=inferDocumentContext(extractedText,category);if(/(ticket|saver day pass|boarding pass|itinerary|railway|sbb|passenger|flight|билет|поезд)/i.test(lower)){category="General Document";documentContext="travel_ticket";}
     let contextualMetrics = [];
     let summary = buildLocalSummary(extractedText, originalName);
     let keywords = extractLocalKeywords(extractedText);
@@ -595,16 +584,7 @@ const analyzeDocument = async (filePath, mimeType, extractedText, originalName) 
             const { GoogleGenAI } = require('@google/genai');
             const ai = new GoogleGenAI({ apiKey });
 
-            const instruction = `You are a professional document analysis engine. Analyze the provided document (even if the source text is in Russian or another language, write ALL output fields strictly in English). Return ONLY valid JSON with these exact keys:
-{
-  "summary": "2-3 sentence executive summary in English explaining the document purpose, role/subject, and main conclusions",
-  "category": "Choose strictly one: Legal / Contract, Financial Report, Academic / Research, Technical Documentation, General Document",
-  "keywords": ["5 to 6 concise English topic tags in lowercase"],
-  "keyFindings": ["3 specific factual takeaways in English extracted from the document"],
-  "documentContext": "flight_itinerary | financial_billing | legal_contract | technical_spec | academic_paper | general",
-  "contextualMetrics": [{"label":"short label","value":"key figure or duration","unit":"optional unit","kind":"flight|finance|metric"}],
-  "ocrText": "If input is an image without extracted text, transcribe the visible text; otherwise leave empty string"
-}`;
+            const instruction=`You are a strict factual document analysis engine. Write ALL output fields strictly in English. Rules: 1) Base every date, ID, name, and amount strictly on explicit text; never invent facts. 2) Preserve European DD.MM.YYYY dates accurately (11.09.2006 is 11 September 2006, NEVER November 09, 2006). 3) Ignore corrupted PDF font-glyph artifacts and do not repeat them. 4) Classify rail/flight tickets as category "General Document" and documentContext "travel_ticket". Return ONLY valid JSON: {"summary":"2-3 sentence English summary","category":"Legal / Contract | Financial Report | Academic / Research | Technical Documentation | General Document","keywords":["5-6 lowercase English tags"],"keyFindings":["3 specific factual takeaways in English"],"documentContext":"travel_ticket | flight_itinerary | resume_profile | financial_billing | legal_contract | technical_spec | academic_paper | general","contextualMetrics":[{"label":"short label","value":"key figure","unit":"optional unit","kind":"flight|finance|resume|metric"}],"ocrText":"transcribe visible text if image without extracted text, else empty string"}`;
 
             let contentsPayload;
             let pendingAnalyzedChars = 0;
@@ -903,8 +883,7 @@ const getallSingleFiles = async (req, res) => {
         if (req.query.compact === 'true') {
             query = query.select('-extractedText');
         }
-        const files = await query;
-        res.status(200).send(files);
+        const files=await query;res.status(200).send(files.map(d=>{const o=d.toObject?d.toObject():d;if(o.fileName)o.fileName=repairMojibake(o.fileName);return o;}));
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
@@ -928,12 +907,7 @@ const deleteSingleFile = async (req, res) => {
         if (!file) {
             return res.status(404).json({ error: 'Document not found' });
         }
-        if (file.filePath) {
-            const absolutePath = path.resolve(file.filePath);
-            if (fs.existsSync(absolutePath)) {
-                fs.unlinkSync(absolutePath);
-            }
-        }
+        if(file.filePath){try{const a=path.resolve(file.filePath);if(fs.existsSync(a))fs.unlinkSync(a);}catch(e){console.warn(e.message);}}
         await SingleFile.findByIdAndDelete(req.params.id);
         res.status(200).send({ message: 'Document deleted successfully', id: req.params.id });
     } catch (error) {
