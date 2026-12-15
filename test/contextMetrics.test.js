@@ -6,39 +6,31 @@ const path = require("node:path");
 const { createRequire } = require("node:module");
 
 function loadControllerHelpers() {
-  const filePath = path.join(__dirname, "..", "controllers", "fileuploaderController.js");
+  const filePath = path.resolve(__dirname, "../controllers/fileuploaderController.js");
   const code = fs.readFileSync(filePath, "utf8");
-  const marker = "const analyzeDocument = async";
-  const idx = code.indexOf(marker);
-  assert.ok(idx > 0, "Expected analyzeDocument marker in controller");
-  const slice = code.slice(0, idx);
-  const localRequire = createRequire(filePath);
+  const marker = "function buildContextualVisuals";
+  const cutAt = code.indexOf(marker);
+  const snippet = cutAt > -1 ? code.slice(0, cutAt) : code;
+  const wrapped = `${snippet}\n;({ normalizeExtractedText, inferDocumentContext, inferContextualMetrics, extractDocumentEntities });`;
   const sandbox = {
-    require: localRequire,
-    module: { exports: {} },
-    exports: {},
-    __filename: filePath,
-    __dirname: path.dirname(filePath),
     console,
     RegExp,
     String,
     Number,
+    Boolean,
     Array,
     Object,
+    Set,
+    Map,
     Math,
-    Date,
+    JSON,
     Buffer,
-    process,
   };
-  vm.runInNewContext(
-    `${slice}\nthis.__helpers = { normalizeExtractedText, inferDocumentContext, inferContextualMetrics };`,
-    sandbox
-  );
-  return sandbox.__helpers;
+  return vm.runInNewContext(wrapped, sandbox);
 }
 
 describe("document context and contextual metrics", () => {
-  const { normalizeExtractedText, inferDocumentContext, inferContextualMetrics } = loadControllerHelpers();
+  const { normalizeExtractedText, inferDocumentContext, inferContextualMetrics, extractDocumentEntities } = loadControllerHelpers();
 
   it("strips PDF glyph dot artifacts and control characters", () => {
     const raw = "SBBĠTicket\u0000\u0007\nCHF\u00a0124.00";
@@ -78,6 +70,15 @@ describe("document context and contextual metrics", () => {
     const note = "Project status update: monthly cloud hosting costs EUR 450.00 across staging.";
     const metrics = inferContextualMetrics(note, "General Document", []);
     assert.ok(metrics.some((m) => m.label === "Detected Amount" && m.value === "EUR 450.00"));
+  });
+
+  it("extracts clean date and currency entities without trailing punctuation", () => {
+    const sample = "Invoice dated 2026-12-15, total EUR 450.00, and second item $120.50; notes follow.";
+    const entities = extractDocumentEntities(sample);
+    assert.ok(entities.includes("2026-12-15"));
+    assert.ok(entities.includes("EUR 450.00"));
+    assert.ok(entities.includes("$120.50"));
+    assert.ok(!entities.some((e) => /[,;:\s]$/.test(e)));
   });
 
 });
