@@ -102,3 +102,9 @@ Errors use a JSON body: `{ "error": "message" }`.
 | 400 | Validation, extraction, oversized upload or unsupported type |
 | 404 | Document id not found |
 | 500 | Unexpected server error |
+
+## v1.6.0 Endpoints
+- `GET /api/singleFile/:id/analytics` — lexical diversity & bigram metrics
+- `POST /api/singleFile/:id/redact` — PII-masked document text
+- `GET /api/health/details` — runtime & collection diagnostics
+- `DELETE /api/clearAll` — clear workspace archive
