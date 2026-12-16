@@ -1,3 +1,4 @@
+const { clearAllDocuments } = require("../controllers/fileuploaderController");
 const { aiRateLimiter } = require("../middleware/security");
 const express = require("express");
 const { upload } = require("../helpers/filehelper");
@@ -28,6 +29,7 @@ router.get("/getMultipleFiles", getallMultipleFiles);
 router.get("/singleFile/:id/export", exportSingleFile);
 router.get("/multipleFiles/:id/export", exportMultipleFile);
 router.get("/singleFile/:id", getSingleFileById);
+router.delete("/clearAll", clearAllDocuments);
 router.delete("/multipleFiles/:id", deleteMultipleFile);
 router.delete("/:id", deleteSingleFile);
 

@@ -61,7 +61,7 @@ const extractDocumentContent = async (filePath, mimeType, originalName) => {
             const result = await mammoth.extractRawText({ path: absolutePath });
             text = result.value || '';
         } else if (mimeType.startsWith('text/') || mimeType === 'application/json') {
-            text = fs.readFileSync(absolutePath, 'utf8');
+            const raw = fs.readFileSync(absolutePath, 'utf8'); if (mimeType === 'application/json' || originalName.toLowerCase().endsWith('.json')) { try { text = JSON.stringify(JSON.parse(raw), null, 2); } catch (_) { text = raw; } } else { text = raw; }
         } else if (mimeType.startsWith('image/')) {
             text = '';
         }
@@ -1038,7 +1038,8 @@ const getStats = async (req, res) => {
     }
 };
 
-module.exports = {
+const clearAllDocuments = async (req, res) => { try { await SingleFile.deleteMany({}); await MultipleFile.deleteMany({}); const d = path.resolve(__dirname, '..', 'uploads'); if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f !== '.gitkeep') try { fs.rmSync(path.join(d, f), { recursive: true, force: true }); } catch (_) {} res.status(200).json({ message: 'Cleared' }); } catch (e) { res.status(500).json({ error: e.message }); } };
+module.exports = { clearAllDocuments,
     singleFileUpload,
     reanalyzeSingleFile,
     multipleFileUpload,
