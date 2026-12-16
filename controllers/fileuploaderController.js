@@ -1042,7 +1042,8 @@ const getStats = async (req, res) => {
 
 const clearAllDocuments = async (req, res) => { try { await SingleFile.deleteMany({}); await MultipleFile.deleteMany({}); const d = path.resolve(__dirname, '..', 'uploads'); if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f !== '.gitkeep') try { fs.rmSync(path.join(d, f), { recursive: true, force: true }); } catch (_) {} res.status(200).json({ message: 'Cleared' }); } catch (e) { res.status(500).json({ error: e.message }); } };
 const getDocumentAnalytics=async(req,res)=>{try{const d=await SingleFile.findById(req.params.id);if(!d)return res.status(404).json({error:"Not found"});res.json({id:d._id,fileName:d.fileName,...analyzeReadability(d.extractedText)});}catch(e){res.status(500).json({error:e.message});}};
-module.exports = { getDocumentAnalytics, clearAllDocuments,
+const redactDocumentById=async(req,res)=>{try{const d=await SingleFile.findById(req.params.id);if(!d)return res.status(404).json({error:"Not found"});res.json({id:d._id,fileName:d.fileName,redactedText:redactSensitiveText(d.extractedText)});}catch(e){res.status(500).json({error:e.message});}};
+module.exports = { redactDocumentById, getDocumentAnalytics, clearAllDocuments,
     singleFileUpload,
     reanalyzeSingleFile,
     multipleFileUpload,

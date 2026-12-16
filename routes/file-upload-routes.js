@@ -31,6 +31,7 @@ router.get("/singleFile/:id/export", exportSingleFile);
 router.get("/multipleFiles/:id/export", exportMultipleFile);
 router.get("/singleFile/:id", getSingleFileById);
 router.get("/singleFile/:id/analytics", getDocumentAnalytics);
+router.post("/singleFile/:id/redact", redactDocumentById);
 router.delete("/clearAll", clearAllDocuments);
 router.delete("/multipleFiles/:id", deleteMultipleFile);
 router.delete("/:id", deleteSingleFile);
