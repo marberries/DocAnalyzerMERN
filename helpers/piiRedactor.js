@@ -1,0 +1,1 @@
+exports.redactSensitiveText=(t="")=>String(t).replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,"[REDACTED_EMAIL]").replace(/\+?\d[\d\s().-]{7,}\d/g,"[REDACTED_PHONE]").replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b/g,"[REDACTED_IBAN]");
