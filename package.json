@@ -1,12 +1,13 @@
 {
   "name": "server",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "description": "REST API for multi-format document parsing, Google Gemini AI summarization, semantic classification, and MongoDB metadata registry.",
   "main": "index.js",
   "scripts": {
     "test": "node --test",
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "reset-db": "node scripts/resetDb.js"
   },
   "keywords": [],
   "author": "",

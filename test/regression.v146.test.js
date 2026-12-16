@@ -17,3 +17,9 @@ test("controller includes mojibake repair and travel_ticket classification", () 
 test("deleteSingleFile guards fs.unlinkSync with try/catch", () => {
   assert.match(controllerSrc, /try\s*\{[\s\S]*?fs\.unlinkSync/);
 });
+
+test("resetDb script exists and is wired in package.json", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
+  assert.equal(pkg.scripts["reset-db"], "node scripts/resetDb.js");
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "scripts", "resetDb.js")), true);
+});
