@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{splitSentences}=require("../helpers/sentenceSplitter");t("splits sentences cleanly",()=>{a.deepEqual(splitSentences("First. Second! Third?"),["First.","Second!","Third?"]);a.deepEqual(splitSentences("  "),[]);});
