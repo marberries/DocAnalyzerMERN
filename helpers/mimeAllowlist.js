@@ -1,0 +1,1 @@
+const S=new Set(["application/pdf","application/json","text/plain","text/markdown","text/csv","image/png","image/jpeg","application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);exports.isAllowedMime=m=>S.has(String(m||"").toLowerCase());
