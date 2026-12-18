@@ -1,0 +1,1 @@
+exports.detectScript=(t="")=>{const s=String(t);const cyr=(s.match(/[\u0400-\u04FF]/g)||[]).length;const lat=(s.match(/[a-zA-Z]/g)||[]).length;const tot=cyr+lat;if(!tot)return"unknown";if(cyr/tot>=0.7)return"cyrillic";if(lat/tot>=0.7)return"latin";return"mixed";};
