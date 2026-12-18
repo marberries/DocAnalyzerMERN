@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{formatDuration}=require("../helpers/durationFormatter");t("formats durations in ms, s, and m s",()=>{a.equal(formatDuration(240),"240ms");a.equal(formatDuration(1500),"1.5s");a.equal(formatDuration(1000),"1s");a.equal(formatDuration(65000),"1m 5s");a.equal(formatDuration(-10),"0ms");});
