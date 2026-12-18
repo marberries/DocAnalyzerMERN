@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{parseFileSizeBytes}=require("../helpers/bytesParser");t("parses human file sizes to bytes",()=>{a.equal(parseFileSizeBytes("2.5 KB"),2560);a.equal(parseFileSizeBytes("1 MB"),1048576);a.equal(parseFileSizeBytes("500 B"),500);a.equal(parseFileSizeBytes("invalid"),0);});
