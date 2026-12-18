@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{getWordFrequency}=require("../helpers/wordFrequency");t("ranks frequent words",()=>{a.deepEqual(getWordFrequency("alpha beta alpha gamma alpha beta",2),[{word:"alpha",count:3},{word:"beta",count:2}]);a.deepEqual(getWordFrequency(""),[]);});
