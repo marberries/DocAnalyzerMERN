@@ -1,0 +1,1 @@
+exports.getWordFrequency=(t="",l=5)=>{const m=new Map();for(const w of String(t).toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(x=>x.length>2)){m.set(w,(m.get(w)||0)+1);}return[...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,Math.max(1,Number(l)||5)).map(([word,count])=>({word,count}));};
