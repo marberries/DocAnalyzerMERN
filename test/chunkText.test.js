@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{chunkText}=require("../helpers/chunkText");t("splits text with overlap",()=>{a.deepEqual(chunkText("abcdefghij",4,1),["abcd","defg","ghij"]);a.deepEqual(chunkText("",10,2),[]);a.deepEqual(chunkText("abc",10,2),["abc"]);});
