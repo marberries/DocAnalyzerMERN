@@ -1,0 +1,1 @@
+exports.chunkText=(t="",size=1000,overlap=0)=>{const s=String(t);const n=Math.max(1,Number(size)||1000);const ov=Math.min(n-1,Math.max(0,Number(overlap)||0));if(!s)return[];const out=[];for(let i=0;i<s.length;i+=n-ov){out.push(s.slice(i,i+n));if(i+n>=s.length)break;}return out;};
