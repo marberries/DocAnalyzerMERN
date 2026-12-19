@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{stripMarkdown}=require("../helpers/markdownStripper");t("strips common markdown syntax",()=>{a.equal(stripMarkdown("# Title\n**Bold** and [Docs](https://example.com) with `code`."),"Title Bold and Docs with code.");a.equal(stripMarkdown(""),"");});
