@@ -1,0 +1,1 @@
+const fs=require("fs"),path=require("path"),{execFileSync}=require("child_process");for(const d of ["helpers","models"]){if(!fs.existsSync(d))continue;for(const f of fs.readdirSync(d)){const p=path.join(d,f);if(f.endsWith(".js")&&fs.statSync(p).isFile())execFileSync(process.execPath,["--check",p],{stdio:"inherit"});}}console.log("SYNTAX_CHECK_OK");
