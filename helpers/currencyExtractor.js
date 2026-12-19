@@ -1,0 +1,1 @@
+exports.extractCurrencies=(t="")=>{const m=String(t).match(/(?:[$€£₸¥]\s?\d+(?:[.,]\d{1,2})?|\b(?:USD|EUR|GBP|KZT)\s+\d+(?:[.,]\d{1,2})?)/gi)||[];return[...new Set(m.map(x=>x.replace(/\s+/g," ").trim()))];};
