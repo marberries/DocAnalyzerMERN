@@ -1,0 +1,1 @@
+exports.buildSearchQuery=(p={})=>{const q={};if(p&&typeof p.category==="string"&&p.category.trim())q.category=p.category.trim();if(p&&p.aiAnalyzed!==undefined&&p.aiAnalyzed!=="")q.aiAnalyzed=p.aiAnalyzed===true||p.aiAnalyzed==="true";if(p&&typeof p.search==="string"&&p.search.trim())q.search=p.search.trim();return q;};
