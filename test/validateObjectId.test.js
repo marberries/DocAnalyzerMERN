@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{isValidObjectId}=require("../helpers/validateObjectId");t("validates 24-char hex ObjectId",()=>{a.equal(isValidObjectId("507f1f77bcf86cd799439011"),true);a.equal(isValidObjectId(" 507f1f77bcf86cd799439011 "),true);a.equal(isValidObjectId("invalid-id"),false);a.equal(isValidObjectId(null),false);});
