@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{extractCurrencies}=require("../helpers/currencyExtractor");t("extracts unique currency amounts",()=>{a.deepEqual(extractCurrencies("Total $120.50, fee EUR 45.00, deposit €200, repeat $120.50."),["$120.50","EUR 45.00","€200"]);a.deepEqual(extractCurrencies("no amounts"),[]);});
