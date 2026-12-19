@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{extractPhones}=require("../helpers/phoneExtractor");t("extracts unique normalized phone numbers",()=>{a.deepEqual(extractPhones("Call +1 (312) 555-0199 or 8-701-234-5678 and +1 312 555 0199"),["+13125550199","87012345678"]);a.deepEqual(extractPhones("no phones 123-45"),[]);});
