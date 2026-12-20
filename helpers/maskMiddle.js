@@ -1,0 +1,1 @@
+exports.maskMiddle=(v="",keep=2,ch="*")=>{const s=String(v);const k=Math.max(0,Number(keep)||0);if(s.length<=k*2)return ch.repeat(s.length);return s.slice(0,k)+ch.repeat(s.length-k*2)+s.slice(s.length-k);};
