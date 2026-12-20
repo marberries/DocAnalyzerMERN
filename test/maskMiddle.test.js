@@ -1,0 +1,1 @@
+const t=require("node:test"),a=require("node:assert/strict"),{maskMiddle}=require("../helpers/maskMiddle");t("masks middle characters while keeping edges",()=>{a.equal(maskMiddle("1234567890",2),"12******90");a.equal(maskMiddle("abcd",2),"****");a.equal(maskMiddle("secret",1,"#"),"s####t");a.equal(maskMiddle(""),"");});
