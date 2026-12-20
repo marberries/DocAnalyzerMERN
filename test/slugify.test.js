@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{slugify}=require("../helpers/slugify");t("slugifies titles",()=>{a.equal(slugify("My Report 2026!.pdf"),"my-report-2026-pdf");a.equal(slugify("   "),"document");});

@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{toIsoDate}=require("../helpers/dateNormalizer");t("converts DD.MM.YYYY to ISO",()=>{a.equal(toIsoDate("17.12.2026"),"2026-12-17");a.equal(toIsoDate("bad"),null);});

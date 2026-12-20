@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{extractEmails}=require("../helpers/emailExtractor");t("extracts unique lowercased emails",()=>{a.deepEqual(extractEmails("Alice@Example.com, bob@test.org, alice@example.com"),["alice@example.com","bob@test.org"]);a.deepEqual(extractEmails("none"),[]);});

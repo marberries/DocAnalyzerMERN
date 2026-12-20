@@ -1,1 +1,0 @@
-exports.formatDuration=(ms=0)=>{const n=Math.max(0,Math.round(Number(ms)||0));if(n<1000)return n+"ms";const s=Math.floor(n/1000);if(s<60)return (n/1000).toFixed(1).replace(/\.0$/,"")+"s";const m=Math.floor(s/60);return m+"m "+(s%60)+"s";};

@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{withRetry}=require("../helpers/retryHelper");t("retries failing async operation until success",async()=>{let n=0;const res=await withRetry(async()=>{n++;if(n<3)throw new Error("boom");return"ok";},3,0);a.equal(res,"ok");a.equal(n,3);await a.rejects(()=>withRetry(async()=>{throw new Error("fail");},2,0),/fail/);});

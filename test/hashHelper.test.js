@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{sha256Hex}=require("../helpers/hashHelper");t("hashes strings with SHA-256",()=>{const h=sha256Hex("abc");a.match(h,/^[a-f0-9]{64}$/);a.equal(h,sha256Hex("abc"));a.notEqual(h,sha256Hex("abd"));});

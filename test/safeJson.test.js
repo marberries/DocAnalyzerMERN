@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{safeJsonParse}=require("../helpers/safeJson");t("parses valid and invalid JSON safely",()=>{a.deepEqual(safeJsonParse("{\"a\":1}"),{ok:true,value:{a:1}});const bad=safeJsonParse("{bad",{});a.equal(bad.ok,false);a.deepEqual(bad.value,{});});

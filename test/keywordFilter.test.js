@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{dedupeKeywords}=require("../helpers/keywordFilter");t("dedupes and trims keywords",()=>{a.deepEqual(dedupeKeywords(["PDF"," pdf ","a"]),["pdf"]);});

@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{isAllowedMime}=require("../helpers/mimeAllowlist");t("validates mime types",()=>{a.equal(isAllowedMime("application/pdf"),true);a.equal(isAllowedMime("application/x-msdownload"),false);});

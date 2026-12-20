@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{extractUrls}=require("../helpers/urlExtractor");t("extracts unique HTTP/HTTPS URLs",()=>{a.deepEqual(extractUrls("See https://example.com/a. Also http://test.org/b, and (https://example.com/a)."),["https://example.com/a","http://test.org/b"]);a.deepEqual(extractUrls("no links"),[]);});

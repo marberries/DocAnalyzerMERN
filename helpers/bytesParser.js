@@ -1,1 +1,0 @@
-exports.parseFileSizeBytes=(v="")=>{const m=String(v).trim().match(/^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB)$/i);if(!m)return 0;const mult={B:1,KB:1024,MB:1024**2,GB:1024**3};return Math.round(parseFloat(m[1])*mult[m[2].toUpperCase()]);};

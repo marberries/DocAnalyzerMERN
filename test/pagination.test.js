@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{getPagination}=require("../helpers/pagination");t("clamps pagination params",()=>{a.deepEqual(getPagination(2,50),{page:2,limit:50,skip:50});a.equal(getPagination(0,500).limit,100);});

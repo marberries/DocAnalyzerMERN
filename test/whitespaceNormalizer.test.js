@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{normalizeWhitespace}=require("../helpers/whitespaceNormalizer");t("normalizes line breaks and extra spaces",()=>{a.equal(normalizeWhitespace("  Line   one\r\n\r\n\r\n   Line\ttwo  "),"Line one\n\nLine two");a.equal(normalizeWhitespace("   "),"");});

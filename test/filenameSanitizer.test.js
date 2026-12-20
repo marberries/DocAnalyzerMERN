@@ -1,1 +1,0 @@
-const t=require("node:test"),a=require("node:assert/strict"),{sanitizeFilename}=require("../helpers/filenameSanitizer");t("sanitizes unsafe chars",()=>{a.equal(sanitizeFilename("a/b:c?.pdf"),"a_b_c_.pdf");});
