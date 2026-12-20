@@ -5,6 +5,22 @@ const path = require("path");
 const UPLOAD_DIR = "uploads";
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
+const ALLOWED_TYPES = new Set([
+    "application/pdf",
+    "text/plain",
+    "text/markdown",
+    "text/csv",
+    "application/json",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/png",
+    "image/jpg",
+    "image/jpeg"
+]);
+
+const ALLOWED_EXTENSIONS = new Set([
+    ".pdf", ".txt", ".md", ".csv", ".json", ".docx", ".png", ".jpg", ".jpeg"
+]);
+
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         cb(null, UPLOAD_DIR);
@@ -16,21 +32,14 @@ const storage = multer.diskStorage({
 });
 
 const filefilter = (req, file, cb) => {
-    const allowedTypes = [
-        "application/pdf",
-        "text/plain",
-        "text/markdown",
-        "text/csv",
-        "application/json",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "image/png",
-        "image/jpg",
-        "image/jpeg"
-    ];
-    if (allowedTypes.includes(file.mimetype)) {
+    const mime = (file.mimetype || "").toLowerCase();
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const isGenericMime = !mime || mime === "application/octet-stream";
+
+    if (ALLOWED_TYPES.has(mime) || (isGenericMime && ALLOWED_EXTENSIONS.has(ext))) {
         cb(null, true);
     } else {
-        cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", "Unsupported file type: " + file.mimetype));
+        cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", `Unsupported file type: ${mime || ext || "unknown"}`));
     }
 };
 

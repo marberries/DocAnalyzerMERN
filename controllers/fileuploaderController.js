@@ -269,8 +269,8 @@ const MODEL_PRIORITY = [
 ];
 
 const MODEL_CACHE_TTL_MS = 30 * 60 * 1000;
-const CALL_TIMEOUT_MS = 20000;
-const CHAIN_BUDGET_MS = 45000;
+const CALL_TIMEOUT_MS = 12000;
+const CHAIN_BUDGET_MS = 25000;
 const DISCOVERY_TIMEOUT_MS = 6000;
 const EXCLUDED_MODEL_PATTERN = /(tts|image|embedding|audio|veo|imagen|robotics|computer-use|deep-research|lyria|antigravity|nano-banana|transcribe|omni)/i;
 
@@ -812,37 +812,50 @@ const multipleFileUpload = async (req, res) => {
         if (!req.files || req.files.length === 0) {
             return res.status(400).json({ error: 'No files selected' });
         }
-        const filesArray = [];
-        const combinedTexts = [];
+        const BATCH_CONCURRENCY = 2;
+        const results = new Array(req.files.length);
+        let cursor = 0;
 
-        for (const element of req.files) {
-            const decodedName = decodeFilename(element.originalname);
-            const rawText = await extractDocumentContent(element.path, element.mimetype, decodedName);
-            const analysis = await analyzeDocument(element.path, element.mimetype, rawText, decodedName);
-            combinedTexts.push(`${decodedName}: ${analysis.summary}`);
+        const worker = async () => {
+            while (cursor < req.files.length) {
+                const idx = cursor++;
+                const element = req.files[idx];
+                const decodedName = decodeFilename(element.originalname);
+                const rawText = await extractDocumentContent(element.path, element.mimetype, decodedName);
+                const analysis = await analyzeDocument(element.path, element.mimetype, rawText, decodedName);
+                results[idx] = {
+                    combined: `${decodedName}: ${analysis.summary}`,
+                    entry: {
+                        fileName: decodedName,
+                        filePath: element.path,
+                        fileType: element.mimetype,
+                        fileSize: fileSizeFormatter(element.size, 2),
+                        extractedText: (analysis.extractedText || '').slice(0, 8000),
+                        documentContext: analysis.documentContext || 'general',
+                        contextualMetrics: analysis.contextualMetrics || [],
+                        summary: analysis.summary,
+                        keyFindings: analysis.keyFindings,
+                        keywords: analysis.keywords,
+                        wordCount: analysis.wordCount,
+                        totalChars: analysis.totalChars,
+                        analyzedChars: analysis.analyzedChars,
+                        anomalies: analysis.anomalies,
+                        extractedEntities: analysis.extractedEntities || [],
+                        structureUnits: analysis.structureUnits || [],
+                        category: analysis.category,
+                        aiAnalyzed: analysis.aiAnalyzed,
+                        aiError: analysis.aiError
+                    }
+                };
+            }
+        };
 
-            filesArray.push({
-                fileName: decodedName,
-                filePath: element.path,
-                fileType: element.mimetype,
-                fileSize: fileSizeFormatter(element.size, 2),
-                extractedText: (analysis.extractedText || '').slice(0, 8000),
-                documentContext: analysis.documentContext || 'general',
-                contextualMetrics: analysis.contextualMetrics || [],
-                summary: analysis.summary,
-                keyFindings: analysis.keyFindings,
-                keywords: analysis.keywords,
-                wordCount: analysis.wordCount,
-                totalChars: analysis.totalChars,
-                analyzedChars: analysis.analyzedChars,
-                anomalies: analysis.anomalies,
-                extractedEntities: analysis.extractedEntities || [],
-                structureUnits: analysis.structureUnits || [],
-                category: analysis.category,
-                aiAnalyzed: analysis.aiAnalyzed,
-                aiError: analysis.aiError
-            });
-        }
+        await Promise.all(
+            Array.from({ length: Math.min(BATCH_CONCURRENCY, req.files.length) }, () => worker())
+        );
+
+        const filesArray = results.map((r) => r.entry);
+        const combinedTexts = results.map((r) => r.combined);
 
         const multipleFiles = new MultipleFile({
             title: req.body.title || 'Document Batch',
@@ -853,7 +866,12 @@ const multipleFileUpload = async (req, res) => {
         res.status(201).send(multipleFiles);
     } catch (error) {
         for (const item of req.files || []) {
-            if (item.path && fs.existsSync(item.path)) fs.unlinkSync(item.path);
+            if (!item.path) continue;
+            try {
+                if (fs.existsSync(item.path)) fs.unlinkSync(item.path);
+            } catch (unlinkErr) {
+                console.warn('Failed to clean up uploaded file:', unlinkErr.message);
+            }
         }
         res.status(400).json({ error: error.message });
     }
@@ -928,8 +946,12 @@ const deleteMultipleFile = async (req, res) => {
         }
         for (const item of batch.files || []) {
             if (item.filePath) {
-                const abs = path.resolve(item.filePath);
-                if (fs.existsSync(abs)) fs.unlinkSync(abs);
+                try {
+                    const abs = path.resolve(item.filePath);
+                    if (fs.existsSync(abs)) fs.unlinkSync(abs);
+                } catch (unlinkErr) {
+                    console.warn('Failed to remove batch file:', unlinkErr.message);
+                }
             }
         }
         await MultipleFile.findByIdAndDelete(req.params.id);
@@ -1040,10 +1062,86 @@ const getStats = async (req, res) => {
     }
 };
 
-const clearAllDocuments = async (req, res) => { try { await SingleFile.deleteMany({}); await MultipleFile.deleteMany({}); const d = path.resolve(__dirname, '..', 'uploads'); if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f !== '.gitkeep') try { fs.rmSync(path.join(d, f), { recursive: true, force: true }); } catch (_) {} res.status(200).json({ message: 'Cleared' }); } catch (e) { res.status(500).json({ error: e.message }); } };
-const getDocumentAnalytics=async(req,res)=>{try{const d=await SingleFile.findById(req.params.id);if(!d)return res.status(404).json({error:"Not found"});res.json({id:d._id,fileName:d.fileName,...analyzeReadability(d.extractedText)});}catch(e){res.status(500).json({error:e.message});}};
-const redactDocumentById=async(req,res)=>{try{const d=await SingleFile.findById(req.params.id);if(!d)return res.status(404).json({error:"Not found"});res.json({id:d._id,fileName:d.fileName,redactedText:redactSensitiveText(d.extractedText)});}catch(e){res.status(500).json({error:e.message});}};
-const getHealthDetails=async(req,res)=>{try{const singleCount=await SingleFile.countDocuments(),batchCount=await MultipleFile.countDocuments();res.json({status:"ok",uptimeSec:Math.round(process.uptime()),nodeVersion:process.version,singleCount,batchCount});}catch(e){res.status(500).json({error:e.message});}};
+const clearAllDocuments = async (req, res) => {
+    if (process.env.DISABLE_CLEAR_ALL === 'true') {
+        return res.status(403).json({ error: 'Workspace reset is disabled in this environment.' });
+    }
+    try {
+        await SingleFile.deleteMany({});
+        await MultipleFile.deleteMany({});
+        const uploadsDir = path.resolve(__dirname, '..', 'uploads');
+        if (fs.existsSync(uploadsDir)) {
+            for (const entry of fs.readdirSync(uploadsDir)) {
+                if (entry === '.gitkeep') continue;
+                try {
+                    fs.rmSync(path.join(uploadsDir, entry), { recursive: true, force: true });
+                } catch (rmErr) {
+                    console.warn('Failed to remove upload entry:', rmErr.message);
+                }
+            }
+        }
+        res.status(200).json({ message: 'Cleared' });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
+
+const getDocumentAnalytics = async (req, res) => {
+    try {
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ error: 'Invalid document ID' });
+        }
+        const doc = await SingleFile.findById(req.params.id);
+        if (!doc) {
+            return res.status(404).json({ error: 'Document not found' });
+        }
+        res.json({ id: doc._id, fileName: doc.fileName, ...analyzeReadability(doc.extractedText) });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
+
+const redactDocumentById = async (req, res) => {
+    try {
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ error: 'Invalid document ID' });
+        }
+        const doc = await SingleFile.findById(req.params.id);
+        if (!doc) {
+            return res.status(404).json({ error: 'Document not found' });
+        }
+        res.json({ id: doc._id, fileName: doc.fileName, redactedText: redactSensitiveText(doc.extractedText) });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
+
+const getHealthDetails = async (req, res) => {
+    const dbStates = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+    const database = dbStates[mongoose.connection.readyState] || 'unknown';
+    try {
+        const [singleCount, batchCount] = await Promise.all([
+            SingleFile.countDocuments(),
+            MultipleFile.countDocuments()
+        ]);
+        res.json({
+            status: 'ok',
+            database,
+            aiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+            uptimeSeconds: Math.round(process.uptime()),
+            nodeVersion: process.version,
+            singleCount,
+            batchCount
+        });
+    } catch (error) {
+        res.status(503).json({
+            status: 'degraded',
+            database,
+            uptimeSeconds: Math.round(process.uptime()),
+            error: error.message
+        });
+    }
+};
 module.exports = { getHealthDetails, redactDocumentById, getDocumentAnalytics, clearAllDocuments,
     singleFileUpload,
     reanalyzeSingleFile,

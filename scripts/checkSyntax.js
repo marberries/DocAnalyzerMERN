@@ -1,1 +1,17 @@
-const fs=require("fs"),path=require("path"),{execFileSync}=require("child_process");for(const d of ["helpers","models"]){if(!fs.existsSync(d))continue;for(const f of fs.readdirSync(d)){const p=path.join(d,f);if(f.endsWith(".js")&&fs.statSync(p).isFile())execFileSync(process.execPath,["--check",p],{stdio:"inherit"});}}console.log("SYNTAX_CHECK_OK");
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const targets = ['index.js', 'database.js'];
+for (const dir of ['controllers', 'routes', 'services', 'middleware', 'helpers', 'models', 'scripts']) {
+  if (!fs.existsSync(dir)) continue;
+  for (const file of fs.readdirSync(dir)) {
+    const full = path.join(dir, file);
+    if (file.endsWith('.js') && fs.statSync(full).isFile()) targets.push(full);
+  }
+}
+
+for (const file of targets) {
+  execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
+}
+console.log(`SYNTAX_CHECK_OK (${targets.length} files)`);

@@ -7,18 +7,17 @@ const path = require('path');
 const connectDB = require('./database');
 const fileRoutes = require('./routes/file-upload-routes');
 const { securityHeaders } = require('./middleware/security');
+const { version: APP_VERSION } = require('./package.json');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
 
-connectDB();
-
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
-// One line per request: method, path, status and duration.
 app.use((req, res, next) => {
     const startedAt = Date.now();
     res.on('finish', () => {
@@ -32,35 +31,49 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 const DB_STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];
 const AI_KEY_CACHE_MS = 5 * 60 * 1000;
 let aiKeyCache = { valid: null, checkedAt: 0 };
+let aiKeyCheckPromise = null;
 
-const checkAiKey = async () => {
+const refreshAiKeyStatus = () => {
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-    if (!apiKey) return false;
-    if (aiKeyCache.checkedAt && Date.now() - aiKeyCache.checkedAt < AI_KEY_CACHE_MS) {
-        return aiKeyCache.valid;
+    if (!apiKey) {
+        aiKeyCache = { valid: false, checkedAt: Date.now() };
+        return Promise.resolve(false);
     }
-    try {
+    if (aiKeyCheckPromise) return aiKeyCheckPromise;
+    aiKeyCheckPromise = (async () => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 4000);
-        const response = await fetch(
-            'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey),
-            { signal: controller.signal }
-        );
-        clearTimeout(timer);
-        aiKeyCache = { valid: response.ok, checkedAt: Date.now() };
-    } catch (err) {
-        aiKeyCache = { valid: false, checkedAt: Date.now() };
-    }
-    return aiKeyCache.valid;
+        try {
+            const response = await fetch(
+                'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey),
+                { signal: controller.signal }
+            );
+            aiKeyCache = { valid: response.ok, checkedAt: Date.now() };
+        } catch (err) {
+            aiKeyCache = { valid: false, checkedAt: Date.now() };
+        } finally {
+            clearTimeout(timer);
+            aiKeyCheckPromise = null;
+        }
+        return aiKeyCache.valid;
+    })();
+    return aiKeyCheckPromise;
 };
 
 app.get('/api/health', async (req, res) => {
-    const aiKeyValid = await checkAiKey();
+    const aiConfigured = Boolean((process.env.GEMINI_API_KEY || '').trim());
+    const stale = !aiKeyCache.checkedAt || Date.now() - aiKeyCache.checkedAt >= AI_KEY_CACHE_MS;
+    if (req.query.checkAi === 'true' && stale) {
+        await refreshAiKeyStatus();
+    } else if (aiConfigured && stale) {
+        refreshAiKeyStatus();
+    }
     res.json({
         status: 'ok',
+        version: APP_VERSION,
         database: DB_STATES[mongoose.connection.readyState] || 'unknown',
-        aiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
-        aiKeyValid,
+        aiConfigured,
+        aiKeyValid: aiConfigured ? aiKeyCache.valid : false,
         uptimeSeconds: Math.round(process.uptime()),
         timestamp: new Date().toISOString()
     });
@@ -69,7 +82,7 @@ app.get('/api/health', async (req, res) => {
 app.get('/', (req, res) => {
     res.json({
         service: 'DocAnalyzerMERN API',
-        version: '1.2.0',
+        version: APP_VERSION,
         status: 'running',
         health: '/api/health'
     });
@@ -77,13 +90,10 @@ app.get('/', (req, res) => {
 
 app.use('/api', fileRoutes.routes);
 
-// Unknown API routes must answer with JSON, not the default HTML 404 page.
 app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Endpoint not found' });
 });
 
-// Always answer with JSON so the React client can show a real message
-// instead of an HTML error page (multer errors, disk errors, etc.).
 app.use((err, req, res, next) => {
     if (!err) return next();
     if (err instanceof multer.MulterError || err.name === 'MulterError') {
@@ -97,8 +107,9 @@ app.use((err, req, res, next) => {
 });
 
 if (require.main === module) {
+    connectDB();
     app.listen(PORT, () => {
-        console.log(`Server is listening on http://localhost:${PORT}`);
+        console.log(`Server v${APP_VERSION} is listening on http://localhost:${PORT}`);
     });
 }
 
