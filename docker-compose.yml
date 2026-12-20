@@ -1,0 +1,46 @@
+name: docanalyzer
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  backend:
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5001
+      MONGO_URI: mongodb://mongo:27017/docanalyzer
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DISABLE_CLEAR_ALL: ${DISABLE_CLEAR_ALL:-false}
+    volumes:
+      - backend_uploads:/app/uploads
+    expose:
+      - "5001"
+
+  frontend:
+    build:
+      context: ../DocAnalyzerClient
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:80"
+
+volumes:
+  mongo_data:
+  backend_uploads:
