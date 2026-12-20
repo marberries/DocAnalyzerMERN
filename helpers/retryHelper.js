@@ -1,0 +1,1 @@
+exports.withRetry=async(fn,attempts=3,delayMs=0)=>{const max=Math.max(1,Number(attempts)||1);let lastErr;for(let i=1;i<=max;i++){try{return await fn(i);}catch(err){lastErr=err;if(i<max&&delayMs>0)await new Promise(r=>setTimeout(r,delayMs));}}throw lastErr;};
