@@ -262,11 +262,7 @@ const extractLocalKeywords = (cleanText) => {
         .map((entry) => entry[0]);
 };
 
-const MODEL_PRIORITY = [
-    'gemini-3.6-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-3.7-flash'
-];
+const MODEL_PRIORITY = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.7-flash'];
 
 const MODEL_CACHE_TTL_MS = 30 * 60 * 1000;
 const CALL_TIMEOUT_MS = 12000;
