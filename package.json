@@ -9,7 +9,8 @@
     "dev": "nodemon index.js",
     "reset-db": "node scripts/resetDb.js",
     "backup-db": "node scripts/backupDb.js",
-    "restore-db": "node scripts/restoreDb.js"
+    "restore-db": "node scripts/restoreDb.js",
+    "verify": "node scripts/checkSyntax.js && npm test"
   },
   "keywords": [],
   "author": "",
