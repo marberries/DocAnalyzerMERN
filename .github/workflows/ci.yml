@@ -1,4 +1,4 @@
-name: Server CI
+name: Backend CI
 
 on:
   push:
@@ -13,8 +13,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: "22"
+          cache: npm
       - run: npm ci
-      - run: node --check index.js && node --check database.js && node --check controllers/fileuploaderController.js
+      - run: node scripts/checkSyntax.js
       - run: npm test
+      - run: docker compose -f docker-compose.yml config --quiet
