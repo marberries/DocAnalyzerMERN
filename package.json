@@ -12,7 +12,8 @@
     "restore-db": "node scripts/restoreDb.js",
     "verify": "node scripts/checkSyntax.js && npm test",
     "check-env": "node scripts/checkEnv.js",
-    "check-health": "node scripts/checkHealth.js"
+    "check-health": "node scripts/checkHealth.js",
+    "check-repo": "node scripts/checkRepo.js"
   },
   "keywords": [],
   "author": "",
