@@ -26,7 +26,6 @@ See `.env.example`:
 - `PORT` — API port (default `5001`)
 - `MONGO_URI` — MongoDB connection URI
 - `GEMINI_API_KEY` — optional Google AI Studio key
-- `JWT_SECRET` — secret key
 - `DISABLE_CLEAR_ALL` — set `true` to disable bulk wipe (default `false`)
 - `APP_PORT` — host port for the Nginx frontend container (default `3000`)
 
