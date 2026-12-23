@@ -1,0 +1,11 @@
+# Copy to docker-compose.override.yml only if you want to override defaults locally.
+# Never commit docker-compose.override.yml if it contains real credentials.
+services:
+  backend:
+    environment:
+      # Example: point backend container at an external MongoDB instance instead of mongo:7
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/docanalyzer}
+      DISABLE_CLEAR_ALL: "true"
+  frontend:
+    ports:
+      - "${APP_PORT:-3000}:80"
