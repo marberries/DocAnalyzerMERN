@@ -1,0 +1,19 @@
+MASTER SERVICE AGREEMENT (SYNTHETIC DEMO)
+Agreement ID: MSA-2026-014
+Effective Date: 2026-05-14
+Jurisdiction: Rzeszow, Poland
+
+1. Parties
+This agreement is entered into between Northwind Studio Ltd. ("Provider") and Contoso Learning Hub ("Client").
+
+2. Scope of Services
+Provider delivers document parsing, structured metadata extraction, and quarterly reporting exports in DOCX, PDF, and XLSX formats.
+
+3. Fees and Payment Terms
+Total contract value: EUR 4,500.00, billed in three installments of EUR 1,500.00.
+Payment due date: 15.06.2026.
+
+4. Confidentiality and Data Retention
+All uploaded demonstration records are synthetic and contain no real personal data.
+Support contact: legal@northwind.example
+Demo desk phone: +48 500 000 000
