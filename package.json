@@ -13,7 +13,8 @@
     "verify": "node scripts/checkSyntax.js && npm test",
     "check-env": "node scripts/checkEnv.js",
     "check-health": "node scripts/checkHealth.js",
-    "check-repo": "node scripts/checkRepo.js"
+    "check-repo": "node scripts/checkRepo.js",
+    "inspect-db": "node scripts/inspectDb.js"
   },
   "keywords": [],
   "author": "",
