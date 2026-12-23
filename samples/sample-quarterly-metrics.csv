@@ -1,0 +1,7 @@
+quarter,department,documents_processed,avg_words,ai_analyzed_pct,exports_generated
+2025-Q3,Legal,42,1840,95,18
+2025-Q3,Finance,58,620,91,31
+2025-Q4,Legal,64,2010,97,29
+2025-Q4,Finance,73,680,93,44
+2026-Q1,Operations,51,1150,96,22
+2026-Q1,Research,39,3420,98,27
