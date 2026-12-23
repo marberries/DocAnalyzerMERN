@@ -43,3 +43,16 @@ See `.env.example`:
 - `npm test` — Run Node.js test suite
 - `npm run backup-db` / `npm run reset-db` — Backup or reset MongoDB collections
 - `node scripts/checkSyntax.js` — Verify JavaScript syntax across backend files
+
+## Inspecting MongoDB Records
+
+With Docker Compose running, MongoDB is exposed only on `127.0.0.1:27017` (configurable via `MONGO_PORT`).
+
+- Connect VS Code MongoDB extension or Compass to `mongodb://127.0.0.1:27017/docanalyzer`.
+- Collections: `singlefiles` (individual documents) and `multiplefiles` (batch collections).
+- Quick CLI inspection:
+
+```bash
+docker compose exec mongo mongosh docanalyzer --eval "db.singlefiles.countDocuments()"
+docker compose exec backend npm run inspect-db
+```
