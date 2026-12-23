@@ -14,7 +14,8 @@
     "check-env": "node scripts/checkEnv.js",
     "check-health": "node scripts/checkHealth.js",
     "check-repo": "node scripts/checkRepo.js",
-    "inspect-db": "node scripts/inspectDb.js"
+    "inspect-db": "node scripts/inspectDb.js",
+    "check-uploads": "node scripts/checkUploads.js"
   },
   "keywords": [],
   "author": "",
