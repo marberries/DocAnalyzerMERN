@@ -1,0 +1,22 @@
+{
+  "invoiceNumber": "INV-2026-088",
+  "issueDate": "2026-05-14",
+  "dueDate": "2026-06-14",
+  "currency": "EUR",
+  "vendor": {
+    "name": "Northwind Studio Ltd.",
+    "email": "billing@northwind.example",
+    "phone": "+48 500 000 111"
+  },
+  "customer": {
+    "name": "Contoso Learning Hub",
+    "city": "Rzeszow"
+  },
+  "items": [
+    { "description": "Document parsing API setup", "quantity": 1, "unitPrice": 1200.0 },
+    { "description": "Docker Compose deployment package", "quantity": 1, "unitPrice": 650.0 },
+    { "description": "Automated testing baseline", "quantity": 1, "unitPrice": 400.0 }
+  ],
+  "total": 2250.0,
+  "note": "Synthetic demonstration payload containing zero real customer data."
+}
