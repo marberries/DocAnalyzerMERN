@@ -26,7 +26,7 @@ AI-assisted changes were treated as proposed engineering work: they were checked
 
 ## Verified branch milestones
 
-The backend feature branch history records `3fe0607` and `a11a930` (2026-12-25), covering modularization/content-layer/coverage work and security dependency updates. Follow-up backend commits `c2e047f` and `f5795fe` added complete exports, persisted coverage metadata, report-layer labels, and regression tests; `cdc4fb3` contains the final verified report. The frontend feature branch records `a728771`, `585470b`, and `7b5cfe0` (2026-12-25), covering helper/CSS modularization, the Vite migration, and extraction of the integrity and coverage panel. These commits are pushed to their existing feature branches.
+The backend feature branch history records `3fe0607` and `a11a930` (2026-12-25), covering modularization/content-layer/coverage work and security dependency updates. Follow-up backend commits `c2e047f` and `f5795fe` added complete exports, persisted coverage metadata, report-layer labels, and regression tests; `cdc4fb3` and `4c8ddcf` contain final report updates. The frontend feature branch records `a728771`, `585470b`, `7b5cfe0`, and `696ae47` (2026-12-25), covering helper/CSS modularization, the Vite migration and entry document, and extraction of the integrity and coverage panel. These commits are pushed to their existing feature branches.
 
 ## Current verification snapshot
 
