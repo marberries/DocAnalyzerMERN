@@ -1,4 +1,5 @@
 const PDFDocument = require('pdfkit');
+const fontkit = require('fontkit');
 const {
     resolveUnicodeFonts,
     stripExtension,
@@ -14,7 +15,41 @@ const setupPdfFonts = (pdf) => {
     const boldFont = fonts.bold ? 'UnicodeBold' : 'Helvetica-Bold';
     if (fonts.regular) pdf.registerFont('UnicodeRegular', fonts.regular);
     if (fonts.bold) pdf.registerFont('UnicodeBold', fonts.bold);
-    return { regularFont, boldFont };
+    const emojiFonts = fonts.emoji.map((fontPath, index) => {
+        const fontName = `Emoji${index}`;
+        pdf.registerFont(fontName, fontPath);
+        return { fontName, face: fontkit.openSync(fontPath) };
+    });
+    return { regularFont, boldFont, emojiFonts };
+};
+
+const writeUnicodeText = (pdf, text, regularFont, emojiFonts, options = {}) => {
+    const runs = [];
+    let activeFont = regularFont;
+    let runText = '';
+
+    for (const character of String(text ?? '')) {
+        const codePoint = character.codePointAt(0);
+        const emojiFont = codePoint >= 0x2000
+            ? emojiFonts.find(({ face }) => face.hasGlyphForCodePoint(codePoint))
+            : null;
+        const nextFont = emojiFont ? emojiFont.fontName : regularFont;
+        if (nextFont !== activeFont && runText) {
+            runs.push({ text: runText, options: { font: activeFont } });
+            runText = '';
+        }
+        activeFont = nextFont;
+        runText += character;
+    }
+    if (runText) runs.push({ text: runText, options: { font: activeFont } });
+
+    runs.forEach((run, index) => {
+        pdf.font(run.options.font).text(run.text, {
+            ...options,
+            continued: index < runs.length - 1,
+        });
+    });
+    return pdf;
 };
 
 const applyPdfPageFooters = (pdf, regularFont, label) => {
@@ -69,7 +104,7 @@ const generateSinglePdf = (doc, mode) => {
     const textBlocks = splitParagraphs(doc.extractedText);
     const embeddedImage = resolveEmbeddableImage(doc);
 
-    return renderPdfDocument(title, (pdf, { regularFont, boldFont }) => {
+    return renderPdfDocument(title, (pdf, { regularFont, boldFont, emojiFonts }) => {
         if (mode === 'document') {
             pdf.font(boldFont)
                 .fontSize(16)
@@ -92,7 +127,7 @@ const generateSinglePdf = (doc, mode) => {
                 pdf.text('No plain text content extracted from this file.');
             } else {
                 for (const block of textBlocks) {
-                    pdf.text(block, { lineGap: 3 });
+                    writeUnicodeText(pdf, block, regularFont, emojiFonts, { lineGap: 3 });
                     pdf.moveDown(0.5);
                 }
             }
@@ -159,7 +194,7 @@ const generateSinglePdf = (doc, mode) => {
             pdf.text('No plain text content extracted from this file.');
         } else {
             for (const block of textBlocks) {
-                pdf.text(block, { lineGap: 2.5 });
+                writeUnicodeText(pdf, block, regularFont, emojiFonts, { lineGap: 2.5 });
                 pdf.moveDown(0.4);
             }
         }
@@ -170,7 +205,7 @@ const generateBatchPdf = (batch) => {
     const files = Array.isArray(batch.files) ? batch.files : [];
     const batchTitle = batch.title || 'Document Batch';
 
-    return renderPdfDocument(batchTitle, (pdf, { regularFont, boldFont }) => {
+    return renderPdfDocument(batchTitle, (pdf, { regularFont, boldFont, emojiFonts }) => {
         pdf.font(boldFont).fontSize(16).fillColor('#0f6cbd').text('Batch Collection Report');
         pdf.moveDown(0.2);
         pdf.font(boldFont).fontSize(13).fillColor('#1b1a19').text(batchTitle);
@@ -223,7 +258,9 @@ const generateBatchPdf = (batch) => {
             if (textBlocks.length === 0) {
                 pdf.text('No plain text content extracted from this file.');
             } else {
-                for (const block of textBlocks) pdf.text(block, { lineGap: 2 });
+                for (const block of textBlocks) {
+                    writeUnicodeText(pdf, block, regularFont, emojiFonts, { lineGap: 2 });
+                }
             }
             pdf.moveDown(0.6);
         });

@@ -2,7 +2,7 @@ name: Backend CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, refactor/v1.7-modular]
   pull_request:
     branches: [main]
 

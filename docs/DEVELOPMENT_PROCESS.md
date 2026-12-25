@@ -1,37 +1,35 @@
 # Development Process and AI-Assisted Engineering
 
-## Project and method
+## Project structure
 
-DocAnalyzer is a two-repository MERN application for uploading, extracting, analyzing, organizing, and exporting documents. The available branch history shows iterative work on diagnostics, security, sample data, testing, documentation, and the v1.7 modular refactor. The oldest history available in the current feature branch begins on 2026-12-22; earlier project dates and the complete original planning sequence are not established by this checkout.
+DocAnalyzer is split between a React/Vite client and an Express/Mongoose API. The client sends multipart uploads and JSON requests to `/api`. The backend validates and stores uploaded files, extracts text, computes document analysis, persists metadata in MongoDB, and serves DOCX, PDF, and XLSX downloads.
 
-Development followed short implementation and verification cycles: inspect the affected path, change the relevant module, add regression coverage, and run the repository checks. The user-provided project brief is the source for the course requirements and tool-use account below. Git history is the source for the dated milestones; it does not identify which lines were authored by a person or an AI tool.
+Backend responsibilities are separated by use case. `fileuploaderController.js` is a compatibility re-export barrel; document, batch, and export request handling lives in their own controllers. `documentService.js` owns upload processing and analysis orchestration. `converterService.js` is the export facade over `services/export/{docx,pdf,xlsx}Builder.js`. Repositories handle Mongoose persistence, while extraction, Gemini, local analysis, storage, and redaction each have service modules.
 
-## Architecture and stack
+On the client, `App.jsx` still coordinates much of the workspace. Uploads and content-layer presentation have separate components, analysis/download helpers are grouped under `src/utils/`, and `App.css` imports four functional stylesheet modules. The main workspace component remains large; the current refactor reduced helper and styling entanglement but did not complete a split of all workspace UI.
 
-- Frontend: React 19, Vite, Axios, Vitest, React Testing Library, and modular CSS.
-- Backend: Node.js, Express, Mongoose, MongoDB, Multer, Mammoth, pdf-parse, ExcelJS, docx, and PDFKit.
-- Runtime AI: Google Gemini through `@google/genai`; deterministic local analysis is available when a Gemini key is unavailable or a request fails.
-- Delivery and operations: Docker configuration, environment-variable configuration, Git, and GitHub feature branches.
+## Data and coverage
 
-The frontend is an SPA using relative `/api` requests. The backend separates route handling, controllers, services, repositories, models, helpers, and export builders. MongoDB stores document metadata and text layers; uploaded source files are stored on disk.
+`originalText` is parser output before normalization; it is not the uploaded file's raw bytes. `normalizedText` is the cleaned text used for analysis and document text exports. `extractedText` mirrors normalized text for compatibility. Summaries and findings are generated analysis and are labeled separately in the UI and export reports.
 
-## Development contributions and AI tools
+Coverage is calculated from the union of successful half-open character ranges. With 8,000-character chunks and 500-character overlap, a 20,000-character document uses ranges `[0,8000)`, `[7500,15500)`, and `[15000,20000)`. A failed middle range leaves 13,000 unique characters covered (65%). At the five-chunk limit, a 50,000-character input requires seven chunks; if the five submitted chunks succeed, 38,000 characters are covered, 12,000 remain unprocessed, and coverage is 76%. `unprocessedChars` now includes both skipped text and submitted ranges that failed, based on `totalChars - analyzedChars`.
 
-- The human project owner set the project goal and instructor requirements, made product decisions, supplied the current task brief, and is responsible for reviewing and accepting the submitted result. A per-commit attribution of human versus assisted code is not available from Git metadata.
-- ChatGPT was used for technical discussion, design exploration, explaining errors, and development assistance.
-- Codex was used to inspect and modify the codebase, refactor modules, add regression tests, and run verification for this delivery.
-- Google Gemini is the application's runtime document-analysis integration. It is not described here as the coding assistant.
+## Export defect and correction
 
-AI-assisted changes were treated as proposed engineering work: they were checked against the source, tests, and build results. This report does not claim that all code was written manually or generated entirely by AI.
+The original export path trimmed text blocks, and batch outputs did not consistently include each source document's extracted text. The shared splitter now preserves block contents and splits at 30,000 characters to remain below Excel's 32,767-character cell limit. Single and batch DOCX, PDF, and XLSX builders include normalized extracted text. Tests round-trip over 100,000 multilingual characters and verify the tail marker beyond the cell boundary. PDF text parsers may normalize layout whitespace and emoji joiner characters, so PDF checks normalize those parser artifacts while still checking every repeated content segment and the trailing marker. DOCX and XLSX checks compare source content exactly.
 
-## Verified branch milestones
+## AI tools and responsibility
 
-The backend feature branch history records `3fe0607` and `a11a930` (2026-12-25), covering modularization/content-layer/coverage work and security dependency updates. Follow-up backend commits `c2e047f` and `f5795fe` added complete exports, persisted coverage metadata, report-layer labels, and regression tests; `cdc4fb3` and `4c8ddcf` contain final report updates. The frontend feature branch records `a728771`, `585470b`, `7b5cfe0`, and `696ae47` (2026-12-25), covering helper/CSS modularization, the Vite migration and entry document, and extraction of the integrity and coverage panel. These commits are pushed to their existing feature branches.
+The project owner supplied the course requirements and product direction, made product decisions, and is responsible for review. ChatGPT supported technical discussion and development assistance. Codex inspected and changed the source, added regression tests, and ran verification for this delivery. Google Gemini is the application's runtime document-analysis provider. Git history does not establish line-level human or AI authorship.
 
-## Current verification snapshot
+## Verification snapshot
 
-For this delivery, the backend Node test runner passed 45/45 tests. The frontend ESLint, Vitest, and Vite production build completed successfully; Vitest passed 24/24 tests. `npm audit --omit=dev` reported zero vulnerabilities in each repository. These results describe the current working tree at report generation time, not earlier commits.
+On 25 December 2026, backend `npm run verify` passed syntax checks and 49/49 tests. Frontend `npm run verify` passed ESLint, 24/24 Vitest tests, and the Vite production build. Production dependency audits reported zero vulnerabilities in both repositories.
 
-## Known limitations and next steps
+A disposable Docker Compose project with its own MongoDB and uploads volumes was built from the current source. The frontend Nginx API proxy reached the backend; single and batch text uploads were stored and read back; all six single/batch format exports returned valid MIME types and nonempty files; `.exe` upload was rejected; and the uploaded records were deleted. The test data volumes were removed afterward. With no Gemini credential configured, the same run verified `provider: local`, `aiConfigured: false`, and persisted zero AI coverage. Live Gemini requests remain unverified.
 
-The historical chronology before 2026-12-22, authorship of individual changes, manual test sessions, and any real-user production measurements are not verifiable from the current checkout. The report therefore leaves them unknown. Useful future work includes stronger end-to-end testing against a configured MongoDB instance and live Gemini credentials, observability of provider latency and failures, and explicit schemas for embedded batch file records.
+GitHub Actions for the latest source changes are a separate status from these local checks. The feature branches must be pushed and the new workflow runs observed before marking CI as passed.
+
+## History limits
+
+The available feature-branch history starts on 22 December 2026 and does not establish the earlier project timeline. Git commit authorship cannot support more specific claims about individual AI-assisted lines or manual testing before this delivery.

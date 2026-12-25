@@ -101,7 +101,7 @@ test('rejects invalid export format or mode with statusCode 400', async () => {
 });
 
 test('preserves long Unicode extracted text in single and batch DOCX, PDF, and XLSX exports', async () => {
-    const source = `${'Жоғары дәлдік / extracted text\n'.repeat(2200)}TAIL marker`;
+    const source = `${'Жоғары дәлдік 🙂 🚀 ❤️ 👩‍💻 / extracted text\n'.repeat(2200)}TAIL marker`;
     const longDoc = {
         ...sampleDoc,
         originalText: source,
@@ -121,11 +121,14 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
     const parsedDocx = await mammoth.extractRawText({ buffer: singleDocx.buffer });
     assert.ok(parsedDocx.value.includes('TAIL marker'));
     assert.equal(
-        parsedDocx.value.split('Жоғары дәлдік / extracted text').length - 1,
+        parsedDocx.value.split('Жоғары дәлдік 🙂 🚀 ❤️ 👩‍💻 / extracted text').length - 1,
         2200
     );
     assert.ok(parsedDocx.value.includes('Original extracted:'));
     assert.ok(parsedDocx.value.includes('AI analyzed: 60,000 chars (80% coverage)'));
+    assert.equal(parsedDocx.value.split('🙂').length - 1, 2200);
+    assert.equal(parsedDocx.value.split('🚀').length - 1, 2200);
+    assert.equal(parsedDocx.value.split('👩‍💻').length - 1, 2200);
 
     const singleXlsx = await buildSingleExport(longDoc, 'xlsx', 'document');
     const workbook = new ExcelJS.Workbook();
@@ -140,14 +143,19 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
     const singlePdf = await buildSingleExport(longDoc, 'pdf', 'document');
     const singleParser = new PDFParse({ data: singlePdf.buffer });
     try {
-        const parsedPdf = await singleParser.getText();
-        assert.ok(parsedPdf.text.includes('TAIL marker'));
+        const parsedPdf = (await singleParser.getText()).text;
+        const normalizedPdfText = parsedPdf.replace(/\s+/gu, ' ').replace(/[\uFE0E\uFE0F\u200D]/gu, '');
+        assert.ok(normalizedPdfText.includes('TAIL marker'));
         assert.equal(
-            parsedPdf.text.split('Жоғары дәлдік / extracted text').length - 1,
+            normalizedPdfText.split('Жоғары дәлдік 🙂 🚀 ❤ 👩💻 / extracted text').length - 1,
             2200
         );
-        assert.ok(parsedPdf.text.includes('Original extracted:'));
-        assert.ok(parsedPdf.text.includes('AI analyzed: 60,000 chars (80% coverage)'));
+        assert.equal(normalizedPdfText.split('🙂').length - 1, 2200);
+        assert.equal(normalizedPdfText.split('🚀').length - 1, 2200);
+        assert.equal(normalizedPdfText.split('👩💻').length - 1, 2200);
+        assert.ok(normalizedPdfText.includes('Original extracted:'));
+        assert.ok(normalizedPdfText.includes('Normalized:'));
+        assert.ok(normalizedPdfText.includes('AI analyzed: 60,000 chars (80% coverage)'));
     } finally {
         await singleParser.destroy();
     }
@@ -172,13 +180,17 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
     const batchPdf = await buildBatchExport(batch, 'pdf');
     const batchParser = new PDFParse({ data: batchPdf.buffer });
     try {
-        const parsedBatchPdf = await batchParser.getText();
-        assert.ok(parsedBatchPdf.text.includes('TAIL marker'));
+        const parsedBatchPdf = (await batchParser.getText()).text;
+        const normalizedBatchPdfText = parsedBatchPdf.replace(/\s+/gu, ' ').replace(/[\uFE0E\uFE0F\u200D]/gu, '');
+        assert.ok(normalizedBatchPdfText.includes('TAIL marker'));
         assert.equal(
-            parsedBatchPdf.text.split('Жоғары дәлдік / extracted text').length - 1,
+            normalizedBatchPdfText.split('Жоғары дәлдік 🙂 🚀 ❤ 👩💻 / extracted text').length - 1,
             2200
         );
-        assert.ok(parsedBatchPdf.text.includes('AI analyzed: 60,000 chars (80% coverage)'));
+        assert.equal(normalizedBatchPdfText.split('🙂').length - 1, 2200);
+        assert.equal(normalizedBatchPdfText.split('🚀').length - 1, 2200);
+        assert.equal(normalizedBatchPdfText.split('👩💻').length - 1, 2200);
+        assert.ok(normalizedBatchPdfText.includes('AI analyzed: 60,000 chars (80% coverage)'));
     } finally {
         await batchParser.destroy();
     }
@@ -219,10 +231,12 @@ test('labels generated summaries and reports original, normalized, and AI covera
     const pdf = await buildSingleExport(layeredDoc, 'pdf', 'report');
     const parser = new PDFParse({ data: pdf.buffer });
     try {
-        const pdfText = (await parser.getText()).text;
+        const pdfText = (await parser.getText()).text.replace(/\s+/gu, ' ');
         assert.ok(pdfText.includes('EXECUTIVE SUMMARY (AI-GENERATED)'));
         assert.ok(pdfText.includes('NORMALIZED EXTRACTED DOCUMENT TEXT'));
         assert.ok(pdfText.includes('Original extracted: 23 chars'));
+        assert.ok(pdfText.includes('Normalized: 25 chars'));
+        assert.ok(pdfText.includes('AI analyzed: 20 chars (80% coverage)'));
     } finally {
         await parser.destroy();
     }

@@ -90,7 +90,13 @@ const toPlainLayers = (extractedInput) => {
     };
 };
 
-const analyzeDocument = async (filePath, mimeType, extractedInput, originalName) => {
+const analyzeDocument = async (
+    filePath,
+    mimeType,
+    extractedInput,
+    originalName,
+    requestAnalysis = requestGeminiAnalysis
+) => {
     const layers = toPlainLayers(extractedInput);
     const isImageInput = Boolean(mimeType && mimeType.startsWith('image/'));
     let finalText = layers.normalizedText;
@@ -137,7 +143,7 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
                         instruction,
                         { inlineData: { data: imgBase64, mimeType } },
                     ];
-                    const rawResponse = await requestGeminiAnalysis(ai, apiKey, payload);
+                    const rawResponse = await requestAnalysis(ai, apiKey, payload);
                     const parsed = parseGeminiJson(rawResponse);
 
                     if (parsed.summary) summary = parsed.summary;
@@ -178,15 +184,11 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
                     DEFAULT_CHUNK_OVERLAP
                 );
                 skippedChunks = Math.max(0, totalChunks - chunks.length);
-                unprocessedChars = skippedChunks > 0
-                    ? Math.max(0, finalText.length - chunks[chunks.length - 1].end)
-                    : 0;
-
                 if (chunks.length === 1) {
                     const ch = chunks[0];
                     const payload = `${instruction}\n\nFilename: ${originalName}\nDocument content:\n${ch.content}`;
                     try {
-                        const rawResponse = await requestGeminiAnalysis(ai, apiKey, payload);
+                        const rawResponse = await requestAnalysis(ai, apiKey, payload);
                         const parsed = parseGeminiJson(rawResponse);
 
                         if (parsed.summary) summary = parsed.summary;
@@ -226,7 +228,7 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
                                 originalName,
                                 ch.content
                             );
-                            const rawChunk = await requestGeminiAnalysis(
+                            const rawChunk = await requestAnalysis(
                                 ai,
                                 apiKey,
                                 chunkPrompt
@@ -288,7 +290,7 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
                                 'Key points:',
                                 chunkFindings.join(' ; '),
                             ].join('\n');
-                            const rawReduced = await requestGeminiAnalysis(
+                            const rawReduced = await requestAnalysis(
                                 ai,
                                 apiKey,
                                 reducePrompt
@@ -336,6 +338,7 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
         ? computeMergedCharCoverage(analyzedRanges, totalChars)
         : 0;
     const analyzedChars = rawAnalyzedChars;
+    unprocessedChars = Math.max(0, totalChars - analyzedChars);
     const coveragePct = computeCoveragePct(analyzedChars, totalChars);
     const words = finalText ? finalText.split(/\s+/).filter(Boolean) : [];
     const wordCount = words.length;

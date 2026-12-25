@@ -26,10 +26,22 @@ const BOLD_FONT_PATHS = [
     '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
 ];
 
+const BUNDLED_FONT_DIR = path.join(__dirname, 'fonts');
+const EMOJI_FONT_PATHS = Array.from({ length: 11 }, (_, index) =>
+    path.join(BUNDLED_FONT_DIR, `NotoEmoji-${index}.woff2`)
+);
+
 const resolveUnicodeFonts = () => {
-    const regular = REGULAR_FONT_PATHS.find((fontPath) => fs.existsSync(fontPath)) || null;
-    const bold = BOLD_FONT_PATHS.find((fontPath) => fs.existsSync(fontPath)) || regular;
-    return { regular, bold };
+    const regular = [
+        path.join(BUNDLED_FONT_DIR, 'DejaVuSans.ttf'),
+        ...REGULAR_FONT_PATHS,
+    ].find((fontPath) => fs.existsSync(fontPath)) || null;
+    const bold = [
+        path.join(BUNDLED_FONT_DIR, 'DejaVuSans-Bold.ttf'),
+        ...BOLD_FONT_PATHS,
+    ].find((fontPath) => fs.existsSync(fontPath)) || regular;
+    const emoji = EMOJI_FONT_PATHS.filter((fontPath) => fs.existsSync(fontPath));
+    return { regular, bold, emoji };
 };
 
 const stripExtension = (fileName) => {
