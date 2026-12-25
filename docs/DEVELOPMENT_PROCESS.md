@@ -26,7 +26,7 @@ AI-assisted changes were treated as proposed engineering work: they were checked
 
 ## Verified branch milestones
 
-The backend feature branch history records `3fe0607` (2026-12-25), which modularized backend responsibilities and addressed export/content-layer/coverage behavior, followed by `a11a930` (2026-12-25), which updated security dependencies and Mongoose tests. The frontend feature branch records `a728771` (2026-12-25), documenting helper extraction, CSS splitting, removal of the misleading “Byte-exact” label, and development-process material. The working tree additionally contains a local CRA-to-Vite migration; it is not represented by the checked-in branch commit shown above.
+The backend feature branch history records `3fe0607` and `a11a930` (2026-12-25), covering modularization/content-layer/coverage work and security dependency updates. Follow-up backend commits `c2e047f` and `cdc4fb3` added complete exports, persisted coverage metadata, regression tests, and the final verified report. The frontend feature branch records `a728771`, `585470b`, and `7b5cfe0` (2026-12-25), covering helper/CSS modularization, the Vite migration, and extraction of the integrity and coverage panel. These commits are pushed to their existing feature branches.
 
 ## Current verification snapshot
 
