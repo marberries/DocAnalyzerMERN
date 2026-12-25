@@ -28,7 +28,7 @@ On 25 December 2026, backend `npm run verify` passed syntax checks and 49/49 tes
 
 A disposable Docker Compose project with its own MongoDB and uploads volumes was built from the current source. The frontend Nginx API proxy reached the backend; single and batch text uploads were stored and read back; all six single/batch format exports returned valid MIME types and nonempty files; `.exe` upload was rejected; and the uploaded records were deleted. The test data volumes were removed afterward. With no Gemini credential configured, the same run verified `provider: local`, `aiConfigured: false`, and persisted zero AI coverage. Live Gemini requests remain unverified.
 
-GitHub Actions for the latest source changes are a separate status from these local checks. The feature branches must be pushed and the new workflow runs observed before marking CI as passed.
+GitHub Actions passed for backend commit `0768adb`: push run `51824002380` and pull request run `51824008742`. Both workflows emitted a non-blocking Node.js 20 deprecation warning for `actions/checkout@v4` and `actions/setup-node@v4`.
 
 ## History limits
 
