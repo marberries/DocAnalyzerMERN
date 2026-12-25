@@ -113,6 +113,36 @@ const generateBatchXlsx = async (batch) => {
     });
     applyWrapAlignment(docsSheet);
 
+    const textSheet = workbook.addWorksheet('Document Text');
+    textSheet.columns = [
+        { header: 'Document #', key: 'idx', width: 14 },
+        { header: 'File Name', key: 'fileName', width: 32 },
+        { header: 'Part #', key: 'part', width: 12 },
+        { header: 'Content', key: 'content', width: 100 },
+    ];
+    textSheet.getRow(1).font = { bold: true };
+    files.forEach((file, idx) => {
+        const blocks = splitParagraphs(file.normalizedText || file.extractedText || '');
+        if (blocks.length === 0) {
+            textSheet.addRow({
+                idx: idx + 1,
+                fileName: file.fileName || 'Untitled',
+                part: 1,
+                content: '',
+            });
+            return;
+        }
+        blocks.forEach((content, part) => {
+            textSheet.addRow({
+                idx: idx + 1,
+                fileName: file.fileName || 'Untitled',
+                part: part + 1,
+                content,
+            });
+        });
+    });
+    applyWrapAlignment(textSheet);
+
     const raw = await workbook.xlsx.writeBuffer();
     return Buffer.from(raw);
 };

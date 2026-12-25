@@ -1,16 +1,7 @@
-# DocAnalyzer v1.7 — Development Process & Transparency Report
+# DocAnalyzer Development Report
 
-**Date:** 2026-12-25  
-**Repositories:** `DocAnalyzerMERN`, `DocAnalyzerClient` (`refactor/v1.7-modular`)
+See the submission report at the project root: `DocAnalyzer_Development_Process_and_Technical_Report.pdf`.
 
-## 1. Development Stages & Methodology
-- Backend modularization: split `services/converterService.js` into `services/export/*` (`docxBuilder.js`, `pdfBuilder.js`, `xlsxBuilder.js`, `exportUtils.js`), added `controllers/*`, `services/*`, and `repositories/*`.
-- Frontend modularization: extracted `src/utils/documentAnalysis.js`, split `src/styles/01-base.css`..`04-polish.css`, removed lines >200 chars.
-- Audit & verification: full-text exports (no 15,000/8,000 truncation), explicit content layers (`Original` / `Normalized` / `AI`, no `Byte-exact`), accurate `analyzedChars` and `coveragePct` under failed chunks.
+The verified Git history available in this checkout begins on 2026-12-22. Backend commits `3fe0607` and `a11a930`, both dated 2026-12-25, record modularization/content-layer/coverage work and security dependency updates. Current test and audit results are maintained as a dated verification snapshot in the PDF rather than copied as permanent historical values here.
 
-## 2. Tools & LLMs Used
-- Node.js, React, Express/Mongoose, ESLint, `node:test`, Jest, Git.
-- AI coding assistant / LLM (Gemini) for refactoring drafts, tests, and documentation under human review.
-
-## 3. Manual vs. AI-Assisted Contribution (Estimated)
-- Overall estimate: **~30% manual** (architecture, review triage, real-file checks, sign-off) / **~70% AI-assisted** (modularization drafts, helpers, formatting, docs).
+Tool use is described accurately: Google Gemini is the runtime document-analysis provider; ChatGPT supported technical discussion, design exploration, error explanation, and development assistance; Codex supported codebase work, refactoring, regression tests, and verification. Git history does not establish line-level human or AI authorship. The project owner supplied the course requirements and remains responsible for product decisions and review.

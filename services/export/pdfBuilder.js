@@ -196,6 +196,17 @@ const generateBatchPdf = (batch) => {
                 .fillColor('#242424')
                 .text(file.summary || 'No summary generated.', { lineGap: 2.5 });
             pdf.moveDown(0.6);
+
+            pdf.font(boldFont).fontSize(10).fillColor('#1b1a19').text('EXTRACTED DOCUMENT TEXT');
+            pdf.moveDown(0.2);
+            pdf.font(regularFont).fontSize(9.5).fillColor('#242424');
+            const textBlocks = splitParagraphs(file.normalizedText || file.extractedText || '');
+            if (textBlocks.length === 0) {
+                pdf.text('No plain text content extracted from this file.');
+            } else {
+                for (const block of textBlocks) pdf.text(block, { lineGap: 2 });
+            }
+            pdf.moveDown(0.6);
         });
     });
 };

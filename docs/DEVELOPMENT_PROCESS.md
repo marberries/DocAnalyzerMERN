@@ -1,32 +1,37 @@
-# Development Process & AI-Assisted Engineering Transparency
+# Development Process and AI-Assisted Engineering
 
-## 1. Development Methodology & Stages
+## Project and method
 
-The **Document Analyzer** project (`DocAnalyzerMERN` backend and `DocAnalyzerClient` frontend) was developed iteratively from November 18, 2026 through December 25, 2026 using short build–test–review cycles tracked in Git:
+DocAnalyzer is a two-repository MERN application for uploading, extracting, analyzing, organizing, and exporting documents. The available branch history shows iterative work on diagnostics, security, sample data, testing, documentation, and the v1.7 modular refactor. The oldest history available in the current feature branch begins on 2026-12-22; earlier project dates and the complete original planning sequence are not established by this checkout.
 
-1. **Proposal & Core MERN Prototype (Nov 18–28, 2026):**
-   Defined the five approved course requirements with Dr. Tomasz Rak (single upload/analysis, batch upload, multi-format text extraction, summary/keywords generation, and re-analyze/delete management), initialized Express/MongoDB/React repositories, and established Docker Compose orchestration.
-2. **Feature Expansion & Reliability Hardening (`v1.1.0`–`v1.4.7`, Dec 12–16, 2026):**
-   Added multi-format exports (`DOCX`, `PDF`, `XLSX`), SHA-256 deduplication, Gemini model cascade with cooldown caching and local fallback, Unicode/Cyrillic filename repair, PDF glyph cleanup, overlapping multi-chunk analysis, and unit/regression test suites.
-3. **Workspace Polish, Diagnostics & Packaging (`v1.5.0`–`v1.6.1`, Dec 16–24, 2026):**
-   Added PII redaction, readability analytics, `DELETE /clearAll` guarded by `DISABLE_CLEAR_ALL`, health/stats diagnostics, sample documents, ADRs, and Docker quick-start documentation.
-4. **Architecture Refactoring & Accuracy Fixes (`v1.7.0`, Dec 25, 2026):**
-   Addressed instructor review feedback by removing 15,000/8,000-character truncation limits, separating `originalText`, `normalizedText`, and AI-processed outputs, fixing merged-interval `analyzedChars` coverage calculation when chunks fail, extracting backend `repositories/`, `services/`, and `controllers/` layers, eliminating long single-line handlers, and fixing encoding/regex/diff bugs.
+Development followed short implementation and verification cycles: inspect the affected path, change the relevant module, add regression coverage, and run the repository checks. The user-provided project brief is the source for the course requirements and tool-use account below. Git history is the source for the dated milestones; it does not identify which lines were authored by a person or an AI tool.
 
-## 2. Tools & Large Language Models Used
+## Architecture and stack
 
-- **Core Stack & Runtime Tools:** Node.js (20+/22 in Docker), Express, MongoDB (`mongo:7`), Mongoose, React 19, Docker / Docker Compose, Git & GitHub.
-- **Automated Testing & Validation:** Node.js built-in test runner (`node --test`), Jest + React Testing Library, ESLint, syntax check script (`scripts/checkSyntax.js`).
-- **AI Coding Assistant / LLM:** **Google Gemini** was used as an interactive coding and documentation assistant throughout development.
-- **Runtime Application AI (optional feature):** `@google/genai` SDK connects to Gemini models only when `GEMINI_API_KEY` is provided; otherwise a deterministic local fallback analyzer handles requests offline.
+- Frontend: React 19, Vite, Axios, Vitest, React Testing Library, and modular CSS.
+- Backend: Node.js, Express, Mongoose, MongoDB, Multer, Mammoth, pdf-parse, ExcelJS, docx, and PDFKit.
+- Runtime AI: Google Gemini through `@google/genai`; deterministic local analysis is available when a Gemini key is unavailable or a request fails.
+- Delivery and operations: Docker configuration, environment-variable configuration, Git, and GitHub feature branches.
 
-## 3. Manual vs. AI-Assisted Responsibilities
+The frontend is an SPA using relative `/api` requests. The backend separates route handling, controllers, services, repositories, models, helpers, and export builders. MongoDB stores document metadata and text layers; uploaded source files are stored on disk.
 
-| Area | Implemented / Verified Manually (Author) | Generated or Modified with AI Assistance (Gemini) |
-| :--- | :--- | :--- |
-| Requirements & Scope | Defined topic, negotiated scope with Dr. Rak, made product/UI decisions, approved final acceptance | Drafted extended specification text and structured documentation checklists |
-| Architecture & Code | Managed local repositories, `.env`/API key setup, branches, commits, reviews, and rejected/rolled back broken changes | Drafted backend controllers/services/repositories, React UI code, export helpers, regex fixes, and modular refactoring scripts |
-| Testing & QA | Ran terminal commands, Docker Compose, manual browser verification on real PDF/DOCX/image files, collected screenshots and error logs | Wrote unit/regression tests and adjusted code based on actual terminal failures |
-| Documentation | Verified accuracy against running containers and submitted deliverables | Drafted Markdown docs (`ARCHITECTURE.md`, ADRs, `DEVELOPMENT_PROCESS.md`) and email drafts |
+## Development contributions and AI tools
 
-All AI-suggested changes were applied locally by the author, executed against the local runtime and test suites, and inspected via Git history before submission. Exact commit history and diffs are preserved in both GitHub repositories.
+- The human project owner set the project goal and instructor requirements, made product decisions, supplied the current task brief, and is responsible for reviewing and accepting the submitted result. A per-commit attribution of human versus assisted code is not available from Git metadata.
+- ChatGPT was used for technical discussion, design exploration, explaining errors, and development assistance.
+- Codex was used to inspect and modify the codebase, refactor modules, add regression tests, and run verification for this delivery.
+- Google Gemini is the application's runtime document-analysis integration. It is not described here as the coding assistant.
+
+AI-assisted changes were treated as proposed engineering work: they were checked against the source, tests, and build results. This report does not claim that all code was written manually or generated entirely by AI.
+
+## Verified branch milestones
+
+The backend feature branch history records `3fe0607` (2026-12-25), which modularized backend responsibilities and addressed export/content-layer/coverage behavior, followed by `a11a930` (2026-12-25), which updated security dependencies and Mongoose tests. The frontend feature branch records `a728771` (2026-12-25), documenting helper extraction, CSS splitting, removal of the misleading “Byte-exact” label, and development-process material. The working tree additionally contains a local CRA-to-Vite migration; it is not represented by the checked-in branch commit shown above.
+
+## Current verification snapshot
+
+For this delivery, the backend Node test runner passed 43/43 tests. The frontend ESLint, Vitest, and Vite production build completed successfully; Vitest passed 24/24 tests. `npm audit --omit=dev` reported zero vulnerabilities in each repository. These results describe the current working tree at report generation time, not earlier commits.
+
+## Known limitations and next steps
+
+The historical chronology before 2026-12-22, authorship of individual changes, manual test sessions, and any real-user production measurements are not verifiable from the current checkout. The report therefore leaves them unknown. Useful future work includes stronger end-to-end testing against a configured MongoDB instance and live Gemini credentials, observability of provider latency and failures, and explicit schemas for embedded batch file records.

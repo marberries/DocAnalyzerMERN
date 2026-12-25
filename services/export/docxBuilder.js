@@ -347,6 +347,42 @@ const generateBatchDocx = async (batch) => {
                 ],
             })
         );
+
+        const textBlocks = splitParagraphs(
+            file.normalizedText || file.extractedText || ''
+        );
+        children.push(
+            makeHeading(
+                'Extracted Document Text',
+                HeadingLevel.HEADING_3,
+                { before: 120, after: 80 },
+                21
+            )
+        );
+        if (textBlocks.length === 0) {
+            children.push(
+                new Paragraph({
+                    children: [
+                        new TextRun({
+                            text: 'No plain text content extracted from this file.',
+                            size: 20,
+                            font: 'Calibri',
+                        }),
+                    ],
+                })
+            );
+        } else {
+            for (const block of textBlocks) {
+                children.push(
+                    new Paragraph({
+                        spacing: { after: 100, line: 264 },
+                        children: [
+                            new TextRun({ text: block, size: 20, font: 'Calibri' }),
+                        ],
+                    })
+                );
+            }
+        }
     });
 
     const wordDoc = new Document({

@@ -44,7 +44,7 @@ const exportSingleFile = async (req, res) => {
         const mode = String(req.query.mode || 'report').toLowerCase();
         const result = await buildSingleExport(exportPayload, format, mode);
 
-        res.setHeader('Content-Type', result.mimeType);
+        res.setHeader('Content-Type', result.contentType);
         res.setHeader(
             'Content-Disposition',
             buildContentDisposition(result.filename)
@@ -75,7 +75,7 @@ const exportMultipleFile = async (req, res) => {
         const format = String(req.query.format || 'xlsx').toLowerCase();
         const result = await buildBatchExport(batchObj, format);
 
-        res.setHeader('Content-Type', result.mimeType);
+        res.setHeader('Content-Type', result.contentType);
         res.setHeader(
             'Content-Disposition',
             buildContentDisposition(result.filename)

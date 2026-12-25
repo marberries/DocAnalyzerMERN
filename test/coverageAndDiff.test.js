@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const {
     computeMergedCharCoverage,
     computeCoveragePct,
+    countOverlappingChunks,
+    buildOverlappingChunks,
     detectDocumentAnomalies,
     compareDocumentTexts,
 } = require('../services/localAnalysisService');
@@ -32,6 +34,25 @@ describe('AI coverage accuracy, encoding detection, and diff counts', () => {
         assert.equal(computeCoveragePct(partialCoverage, 20000), 65);
         assert.equal(computeCoveragePct(19999, 20000), 99);
         assert.equal(computeCoveragePct(0, 20000), 0);
+    });
+
+    test('reports chunks omitted by the configured AI analysis limit', () => {
+        const text = 'x'.repeat(50000);
+        const chunks = buildOverlappingChunks(text, 8000, 500, 5);
+        const expectedChunks = countOverlappingChunks(text, 8000, 500);
+
+        assert.equal(chunks.length, 5);
+        assert.equal(expectedChunks, 7);
+        assert.equal(chunks[4].end, 38000);
+        assert.equal(text.length - chunks[4].end, 12000);
+
+        const analyzed = computeMergedCharCoverage(
+            chunks.map(({ start, end }) => ({ start, end })),
+            text.length
+        );
+
+        assert.equal(analyzed, 38000);
+        assert.equal(computeCoveragePct(analyzed, text.length), 76);
     });
 
     test('reports encoding warning captured before normalization and failed chunks', () => {

@@ -45,12 +45,29 @@ const formatDateLabel = (value) => {
 };
 
 const splitParagraphs = (text) => {
-    if (!text || !String(text).trim()) return [];
-    return String(text)
-        .replace(/\r\n/g, '\n')
-        .split(/\n+/)
-        .map((line) => line.trim())
-        .filter(Boolean);
+    const content = String(text ?? '');
+    if (!content) return [];
+
+    // Keep every character (including blank lines and trailing whitespace) while
+    // staying below Excel's 32,767-character cell limit. Other exporters can
+    // consume these same blocks without introducing format-specific truncation.
+    const maxCellChars = 30_000;
+    const blocks = [];
+    let offset = 0;
+    while (offset < content.length) {
+        let end = Math.min(content.length, offset + maxCellChars);
+        if (end < content.length) {
+            const lastLineBreak = content.lastIndexOf('\n', end - 1);
+            if (lastLineBreak >= offset) {
+                end = lastLineBreak + 1;
+            } else if (/[\uD800-\uDBFF]/.test(content[end - 1])) {
+                end -= 1;
+            }
+        }
+        blocks.push(content.slice(offset, end));
+        offset = end;
+    }
+    return blocks;
 };
 
 const buildContentDisposition = (filename) => {

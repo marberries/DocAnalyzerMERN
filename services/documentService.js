@@ -18,6 +18,7 @@ const {
     AI_CONTEXT_CHAR_LIMIT,
     DEFAULT_CHUNK_OVERLAP,
     DEFAULT_MAX_CHUNKS,
+    countOverlappingChunks,
     buildOverlappingChunks,
     computeMergedCharCoverage,
     computeCoveragePct,
@@ -109,6 +110,8 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
     let totalChunks = 0;
     let succeededChunks = 0;
     let failedChunks = 0;
+    let skippedChunks = 0;
+    let unprocessedChars = 0;
     let analyzedRanges = [];
 
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -169,7 +172,15 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
                     DEFAULT_CHUNK_OVERLAP,
                     DEFAULT_MAX_CHUNKS
                 );
-                totalChunks = chunks.length;
+                totalChunks = countOverlappingChunks(
+                    finalText,
+                    AI_CONTEXT_CHAR_LIMIT,
+                    DEFAULT_CHUNK_OVERLAP
+                );
+                skippedChunks = Math.max(0, totalChunks - chunks.length);
+                unprocessedChars = skippedChunks > 0
+                    ? Math.max(0, finalText.length - chunks[chunks.length - 1].end)
+                    : 0;
 
                 if (chunks.length === 1) {
                     const ch = chunks[0];
@@ -211,7 +222,7 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
                         try {
                             const chunkPrompt = buildChunkInstruction(
                                 ch.index,
-                                chunks.length,
+                                totalChunks,
                                 originalName,
                                 ch.content
                             );
@@ -324,13 +335,8 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
     const rawAnalyzedChars = aiAnalyzed
         ? computeMergedCharCoverage(analyzedRanges, totalChars)
         : 0;
-    const analyzedChars = failedChunks > 0 && totalChars > 0
-        ? Math.min(rawAnalyzedChars, Math.max(0, totalChars - 1))
-        : rawAnalyzedChars;
-    const rawCoveragePct = computeCoveragePct(analyzedChars, totalChars);
-    const coveragePct = failedChunks > 0 && rawCoveragePct >= 100
-        ? 99
-        : rawCoveragePct;
+    const analyzedChars = rawAnalyzedChars;
+    const coveragePct = computeCoveragePct(analyzedChars, totalChars);
     const words = finalText ? finalText.split(/\s+/).filter(Boolean) : [];
     const wordCount = words.length;
 
@@ -350,6 +356,8 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
         analyzedChars,
         aiAnalyzed,
         failedChunks,
+        skippedChunks,
+        unprocessedChars,
     });
 
     return {
@@ -367,6 +375,8 @@ const analyzeDocument = async (filePath, mimeType, extractedInput, originalName)
             totalChunks,
             succeededChunks,
             failedChunks,
+            skippedChunks,
+            unprocessedChars,
             chunkSize: AI_CONTEXT_CHAR_LIMIT,
             chunkOverlap: DEFAULT_CHUNK_OVERLAP,
             analyzedRanges,

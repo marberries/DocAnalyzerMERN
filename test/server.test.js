@@ -24,6 +24,13 @@ test('SingleFile schema enforces required fields and layer metadata', async () =
     assert.ok(SingleFile.schema.path('encodingWarning'));
     assert.ok(SingleFile.schema.path('contentLayers'));
     assert.ok(SingleFile.schema.path('aiAnalysisMeta'));
+    const coverageDoc = new SingleFile({
+        fileName: 'coverage.txt', filePath: 'uploads/coverage.txt',
+        fileType: 'text/plain', fileSize: '1 KB',
+        aiAnalysisMeta: { totalChunks: 7, succeededChunks: 5, failedChunks: 0, skippedChunks: 2, unprocessedChars: 12000 },
+    });
+    assert.equal(coverageDoc.aiAnalysisMeta.skippedChunks, 2);
+    assert.equal(coverageDoc.aiAnalysisMeta.unprocessedChars, 12000);
 });
 
 test('MultipleFile schema requires batch title', async () => {

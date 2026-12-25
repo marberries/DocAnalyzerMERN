@@ -4,6 +4,9 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildSingleExport, buildBatchExport } = require('../services/converterService');
+const mammoth = require('mammoth');
+const ExcelJS = require('exceljs');
+const { PDFParse } = require('pdf-parse');
 
 const sampleDoc = {
     fileName: 'договор_поставки.pdf',
@@ -95,4 +98,70 @@ test('rejects invalid export format or mode with statusCode 400', async () => {
         () => buildSingleExport(sampleDoc, 'docx', 'invalid_mode'),
         (err) => err.statusCode === 400
     );
+});
+
+test('preserves long Unicode extracted text in single and batch DOCX, PDF, and XLSX exports', async () => {
+    const source = `${'Жоғары дәлдік / extracted text\n'.repeat(2200)}TAIL marker`;
+    const longDoc = { ...sampleDoc, extractedText: source, normalizedText: source };
+
+    const singleDocx = await buildSingleExport(longDoc, 'docx', 'document');
+    const parsedDocx = await mammoth.extractRawText({ buffer: singleDocx.buffer });
+    assert.ok(parsedDocx.value.includes('TAIL marker'));
+    assert.equal(
+        parsedDocx.value.split('Жоғары дәлдік / extracted text').length - 1,
+        2200
+    );
+
+    const singleXlsx = await buildSingleExport(longDoc, 'xlsx', 'document');
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(singleXlsx.buffer);
+    const singleSheetText = workbook.getWorksheet('Document Text')
+        .getColumn(2).values.slice(2).join('');
+    assert.equal(singleSheetText, source);
+    assert.ok(workbook.getWorksheet('Document Text').getColumn(2).values
+        .slice(2).every((cell) => String(cell).length <= 32767));
+
+    const singlePdf = await buildSingleExport(longDoc, 'pdf', 'document');
+    const singleParser = new PDFParse({ data: singlePdf.buffer });
+    try {
+        const parsedPdf = await singleParser.getText();
+        assert.ok(parsedPdf.text.includes('TAIL marker'));
+        assert.equal(
+            parsedPdf.text.split('Жоғары дәлдік / extracted text').length - 1,
+            2200
+        );
+    } finally {
+        await singleParser.destroy();
+    }
+
+    const batch = { title: 'Large batch', files: [longDoc] };
+    const batchDocx = await buildBatchExport(batch, 'docx');
+    const parsedBatchDocx = await mammoth.extractRawText({ buffer: batchDocx.buffer });
+    assert.ok(parsedBatchDocx.value.includes('TAIL marker'));
+
+    const batchXlsx = await buildBatchExport(batch, 'xlsx');
+    const batchWorkbook = new ExcelJS.Workbook();
+    await batchWorkbook.xlsx.load(batchXlsx.buffer);
+    const batchSheetText = batchWorkbook.getWorksheet('Document Text')
+        .getColumn(4).values.slice(2).join('');
+    assert.equal(batchSheetText, source);
+
+    const batchPdf = await buildBatchExport(batch, 'pdf');
+    const batchParser = new PDFParse({ data: batchPdf.buffer });
+    try {
+        const parsedBatchPdf = await batchParser.getText();
+        assert.ok(parsedBatchPdf.text.includes('TAIL marker'));
+        assert.equal(
+            parsedBatchPdf.text.split('Жоғары дәлдік / extracted text').length - 1,
+            2200
+        );
+    } finally {
+        await batchParser.destroy();
+    }
+});
+
+test('preserves blank lines, leading whitespace, and trailing whitespace in export blocks', () => {
+    const { splitParagraphs } = require('../services/export/exportUtils');
+    const source = '  first line\n\n second line  \n';
+    assert.equal(splitParagraphs(source).join(''), source);
 });

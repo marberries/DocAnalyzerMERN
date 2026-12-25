@@ -55,6 +55,23 @@ const ACADEMIC_KEYWORDS = [
     'алгоритм', 'лекция',
 ];
 
+const countOverlappingChunks = (
+    text,
+    chunkSize = AI_CONTEXT_CHAR_LIMIT,
+    overlap = DEFAULT_CHUNK_OVERLAP
+) => {
+    const clean = String(text || '');
+    if (!clean) return 0;
+
+    const size = Math.max(500, Number(chunkSize) || AI_CONTEXT_CHAR_LIMIT);
+    const ov = Math.max(0, Math.min(Math.floor(size / 4), Number(overlap) || 0));
+
+    if (clean.length <= size) return 1;
+
+    const step = Math.max(1, size - ov);
+    return Math.ceil((clean.length - size) / step) + 1;
+};
+
 const buildOverlappingChunks = (
     text,
     chunkSize = AI_CONTEXT_CHAR_LIMIT,
@@ -408,6 +425,8 @@ const detectDocumentAnomalies = ({
     analyzedChars = 0,
     aiAnalyzed = false,
     failedChunks = 0,
+    skippedChunks = 0,
+    unprocessedChars = 0,
 }) => {
     const anomalies = [];
     const isImage = Boolean(mimeType && mimeType.startsWith('image/'));
@@ -423,6 +442,13 @@ const detectDocumentAnomalies = ({
         anomalies.push(
             'CORRUPTED_ENCODING: Replacement characters detected in original ' +
                 'extracted text prior to normalization.'
+        );
+    }
+
+    if (skippedChunks > 0) {
+        anomalies.push(
+            `AI_ANALYSIS_LIMIT_REACHED: ${skippedChunks} chunk(s) were not submitted; ` +
+                `${unprocessedChars.toLocaleString('en-US')} trailing chars remain unanalyzed.`
         );
     }
 
@@ -483,6 +509,7 @@ module.exports = {
     AI_CONTEXT_CHAR_LIMIT,
     DEFAULT_CHUNK_OVERLAP,
     DEFAULT_MAX_CHUNKS,
+    countOverlappingChunks,
     buildOverlappingChunks,
     computeMergedCharCoverage,
     computeCoveragePct,

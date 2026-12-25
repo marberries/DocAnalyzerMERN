@@ -45,6 +45,8 @@ const aiAnalysisMetaSchema = new Schema(
         totalChunks: { type: Number, default: 0 },
         succeededChunks: { type: Number, default: 0 },
         failedChunks: { type: Number, default: 0 },
+        skippedChunks: { type: Number, default: 0 },
+        unprocessedChars: { type: Number, default: 0 },
         chunkSize: { type: Number, default: 0 },
         chunkOverlap: { type: Number, default: 0 },
         analyzedRanges: { type: [analyzedRangeSchema], default: [] },
