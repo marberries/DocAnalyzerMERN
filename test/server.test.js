@@ -1,62 +1,70 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const SingleFile = require("../models/singlefile");
-const MultipleFile = require("../models/multiplefile");
-const { upload } = require("../helpers/filehelper");
-const { routes } = require("../routes/file-upload-routes");
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const SingleFile = require('../models/singlefile');
+const MultipleFile = require('../models/multiplefile');
+const { upload } = require('../helpers/filehelper');
+const security = require('../middleware/security');
+const router = require('../routes/file-upload-routes');
 
-test("SingleFile schema enforces required fields", async () => {
-    const invalid = new SingleFile({});
-    await assert.rejects(() => invalid.validate(), (err) => {
-        assert.ok(err.errors.fileName);
-        assert.ok(err.errors.filePath);
-        assert.ok(err.errors.fileType);
-        assert.ok(err.errors.fileSize);
-        return true;
-    });
+test('SingleFile schema enforces required fields and layer metadata', () => {
+    const doc = new SingleFile({});
+    const err = doc.validateSync();
+    assert.ok(err.errors.fileName);
+    assert.ok(err.errors.filePath);
+    assert.ok(err.errors.fileType);
+    assert.ok(err.errors.fileSize);
+    assert.ok(SingleFile.schema.path('originalText'));
+    assert.ok(SingleFile.schema.path('normalizedText'));
+    assert.ok(SingleFile.schema.path('encodingWarning'));
+    assert.ok(SingleFile.schema.path('contentLayers'));
+    assert.ok(SingleFile.schema.path('aiAnalysisMeta'));
 });
 
-test("MultipleFile schema requires batch title", async () => {
-    const invalid = new MultipleFile({});
-    await assert.rejects(() => invalid.validate(), (err) => {
-        assert.ok(err.errors.title);
-        return true;
-    });
+test('MultipleFile schema requires batch title', () => {
+    const batch = new MultipleFile({});
+    const err = batch.validateSync();
+    assert.ok(err.errors.title);
 });
 
-test("Multer upload enforces 25 MB and 20 files limits", () => {
+test('SingleFile schema supports SHA-256 fileHash deduplication field', () => {
+    assert.ok(SingleFile.schema.path('fileHash'));
+});
+
+test('Multer upload enforces 25 MB and 20 files limits', () => {
     assert.equal(upload.limits.fileSize, 25 * 1024 * 1024);
     assert.equal(upload.limits.files, 20);
 });
 
-test("Express router registers all document and analytics endpoints", () => {
-    const registered = routes.stack
-        .filter((layer) => layer.route)
-        .map((layer) => `${Object.keys(layer.route.methods)[0].toUpperCase()} ${layer.route.path}`);
-    assert.ok(registered.includes("GET /stats"));
-    assert.ok(registered.includes("POST /singleFile"));
-    assert.ok(registered.includes("POST /multipleFiles"));
-    assert.ok(registered.includes("POST /reanalyze/:id"));
-    assert.ok(registered.includes("GET /getSingleFiles"));
-    assert.ok(registered.includes("GET /getMultipleFiles"));
-    assert.ok(registered.includes("GET /singleFile/:id"));
-    assert.ok(registered.includes("DELETE /multipleFiles/:id"));
-    assert.ok(registered.includes("DELETE /:id"));
+test('Security middleware exports Helmet and rate limiter handlers', () => {
+    assert.equal(typeof security.securityHeaders, 'function');
+    assert.equal(typeof security.aiRateLimiter, 'function');
 });
 
-{
-  const { test: subTest } = require('node:test');
-  const assertStrict = require('node:assert/strict');
-  const SingleFileModel = require('../models/singlefile');
-  const { securityHeaders, aiRateLimiter } = require('../middleware/security');
+test('Express router registers all document, export, analytics, and diagnostic endpoints', () => {
+    const registered = router.stack
+        .filter((layer) => layer.route)
+        .map((layer) => ({
+            path: layer.route.path,
+            methods: Object.keys(layer.route.methods).map((m) => m.toUpperCase()),
+        }));
 
-  subTest('SingleFile schema supports SHA-256 fileHash deduplication field', () => {
-    const doc = new SingleFileModel({ fileName: 'a.pdf', filePath: 'uploads/a.pdf', fileType: 'application/pdf', fileSize: '10 KB', fileHash: 'abc123' });
-    assertStrict.equal(doc.fileHash, 'abc123');
-  });
+    const hasRoute = (method, routePath) =>
+        registered.some((r) => r.path === routePath && r.methods.includes(method));
 
-  subTest('Security middleware exports Helmet and rate limiter handlers', () => {
-    assertStrict.equal(typeof securityHeaders, 'function');
-    assertStrict.equal(typeof aiRateLimiter, 'function');
-  });
-}
+    assert.ok(hasRoute('GET', '/stats'));
+    assert.ok(hasRoute('GET', '/health/details'));
+    assert.ok(hasRoute('POST', '/singleFile'));
+    assert.ok(hasRoute('POST', '/reanalyze/:id'));
+    assert.ok(hasRoute('POST', '/compare'));
+    assert.ok(hasRoute('POST', '/multipleFiles'));
+    assert.ok(hasRoute('GET', '/getSingleFiles'));
+    assert.ok(hasRoute('GET', '/getMultipleFiles'));
+    assert.ok(hasRoute('GET', '/singleFile/:id/export'));
+    assert.ok(hasRoute('GET', '/multipleFiles/:id/export'));
+    assert.ok(hasRoute('GET', '/singleFile/:id/analytics'));
+    assert.ok(hasRoute('POST', '/singleFile/:id/redact'));
+    assert.ok(hasRoute('GET', '/singleFile/:id'));
+    assert.ok(hasRoute('DELETE', '/clearAll'));
+    assert.ok(hasRoute('DELETE', '/multipleFiles/:id'));
+    assert.ok(hasRoute('DELETE', '/:id'));
+});

@@ -1,17 +1,14 @@
 const mongoose = require('mongoose');
 
-const Schema = mongoose.Schema;
+const { Schema } = mongoose;
 
-const multipleFileSchema = new Schema({
-    title: {
-        type: String,
-        required: true
+const multipleFileSchema = new Schema(
+    {
+        title: { type: String, required: true },
+        files: { type: [Object], default: [] },
+        batchSummary: { type: String, default: '' },
     },
-    files: [Object],
-    batchSummary: {
-        type: String,
-        default: ''
-    }
-}, { timestamps: true });
+    { timestamps: true }
+);
 
 module.exports = mongoose.model('MultipleFile', multipleFileSchema);
