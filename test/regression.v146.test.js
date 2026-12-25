@@ -1,25 +1,35 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
-const controllerSrc = fs.readFileSync(
-  path.join(__dirname, "..", "controllers", "fileuploaderController.js"),
-  "utf8"
-);
+const read = (relPath) =>
+    fs.readFileSync(path.join(__dirname, '..', relPath), 'utf8');
 
-test("controller includes mojibake repair and travel_ticket classification", () => {
-  assert.match(controllerSrc, /repairMojibake/);
-  assert.match(controllerSrc, /travel_ticket/);
-  assert.match(controllerSrc, /DD\.MM\.YYYY/);
+test('extraction service includes mojibake repair and JSON pretty-printing', () => {
+    const src = read('services/extractionService.js');
+    assert.match(src, /repairMojibake/);
+    assert.match(src, /JSON\.stringify\(JSON\.parse/);
 });
 
-test("deleteSingleFile guards fs.unlinkSync with try/catch", () => {
-  assert.match(controllerSrc, /try\s*\{[\s\S]*?fs\.unlinkSync/);
+test('document service grounds DD.MM.YYYY dates and canonical travel_ticket context', () => {
+    const docSvc = read('services/documentService.js');
+    const localSvc = read('services/localAnalysisService.js');
+    assert.match(docSvc, /travel_ticket/);
+    assert.match(docSvc, /DD\.MM\.YYYY/);
+    assert.doesNotMatch(docSvc, /\.slice\(0,\s*15000\)/);
+    assert.doesNotMatch(docSvc, /\.slice\(0,\s*8000\)/);
+    assert.match(localSvc, /computeMergedCharCoverage/);
 });
 
-test("resetDb script exists and is wired in package.json", () => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
-  assert.equal(pkg.scripts["reset-db"], "node scripts/resetDb.js");
-  assert.equal(fs.existsSync(path.join(__dirname, "..", "scripts", "resetDb.js")), true);
+test('storage service guards fs.unlinkSync with try/catch', () => {
+    const src = read('services/storageService.js');
+    assert.match(src, /try\s*\{[\s\S]*?fs\.unlinkSync/);
+});
+
+test('registers DELETE /clearAll route before /:id', () => {
+    const routeSrc = read('routes/file-upload-routes.js');
+    const clearPos = routeSrc.indexOf('/clearAll');
+    const idPos = routeSrc.indexOf("'/:id'");
+    assert.ok(clearPos > -1 && idPos > -1 && clearPos < idPos);
 });

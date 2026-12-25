@@ -1,1 +1,12 @@
-const test=require("node:test"),assert=require("node:assert/strict"),{analyzeReadability}=require("../helpers/textAnalytics");test("computes lexical diversity and bigrams",()=>{const r=analyzeReadability("Contract terms apply. Contract terms bind parties.");assert.equal(r.words,7);assert.equal(r.sentences,2);assert.equal(r.topBigrams[0].phrase,"contract terms");});
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { analyzeReadability } = require('../helpers/textAnalytics');
+
+test('computes lexical diversity and bigrams', () => {
+    const result = analyzeReadability(
+        'Contract terms apply. Contract terms bind parties.'
+    );
+    assert.equal(result.words, 7);
+    assert.equal(result.sentences, 2);
+    assert.equal(result.topBigrams[0].phrase, 'contract terms');
+});
