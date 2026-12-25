@@ -4,6 +4,7 @@ const {
     stripExtension,
     formatDateLabel,
     splitParagraphs,
+    formatContentLayerSummary,
     resolveEmbeddableImage,
 } = require('./exportUtils');
 
@@ -75,6 +76,12 @@ const generateSinglePdf = (doc, mode) => {
                 .fillColor('#1b1a19')
                 .text(stripExtension(title), { align: 'left' });
             pdf.moveDown(0.8);
+            pdf.font(regularFont).fontSize(8.5).fillColor('#605e5c')
+                .text(`CONTENT LAYERS: ${formatContentLayerSummary(doc)}`, { lineGap: 2 });
+            pdf.moveDown(0.4);
+            pdf.font(boldFont).fontSize(11).fillColor('#1b1a19')
+                .text('NORMALIZED EXTRACTED TEXT');
+            pdf.moveDown(0.3);
 
             if (embeddedImage) {
                 embedImageSafely(pdf, embeddedImage, [495, 560], 0.8);
@@ -106,7 +113,8 @@ const generateSinglePdf = (doc, mode) => {
         pdf.font(regularFont).fontSize(10).fillColor('#605e5c').text(metaLine);
         pdf.moveDown(0.8);
 
-        pdf.font(boldFont).fontSize(11).fillColor('#1b1a19').text('EXECUTIVE SUMMARY');
+        pdf.font(boldFont).fontSize(11).fillColor('#1b1a19')
+            .text('EXECUTIVE SUMMARY (AI-GENERATED)');
         pdf.moveDown(0.25);
         pdf.font(regularFont)
             .fontSize(10.5)
@@ -115,7 +123,8 @@ const generateSinglePdf = (doc, mode) => {
         pdf.moveDown(0.7);
 
         if (Array.isArray(doc.keyFindings) && doc.keyFindings.length > 0) {
-            pdf.font(boldFont).fontSize(11).fillColor('#1b1a19').text('KEY TAKEAWAYS');
+            pdf.font(boldFont).fontSize(11).fillColor('#1b1a19')
+                .text('KEY TAKEAWAYS (AI-GENERATED)');
             pdf.moveDown(0.25);
             pdf.font(regularFont).fontSize(10.5).fillColor('#242424');
             doc.keyFindings.forEach((item, idx) => {
@@ -139,7 +148,11 @@ const generateSinglePdf = (doc, mode) => {
             embedImageSafely(pdf, embeddedImage, [495, 420], 0.7);
         }
 
-        pdf.font(boldFont).fontSize(11).fillColor('#1b1a19').text('EXTRACTED DOCUMENT TEXT');
+        pdf.font(boldFont).fontSize(9.5).fillColor('#605e5c')
+            .text(`CONTENT LAYERS: ${formatContentLayerSummary(doc)}`, { lineGap: 2 });
+        pdf.moveDown(0.5);
+        pdf.font(boldFont).fontSize(11).fillColor('#1b1a19')
+            .text('NORMALIZED EXTRACTED DOCUMENT TEXT');
         pdf.moveDown(0.3);
         pdf.font(regularFont).fontSize(10).fillColor('#242424');
         if (textBlocks.length === 0) {
@@ -169,7 +182,8 @@ const generateBatchPdf = (batch) => {
         pdf.moveDown(0.7);
 
         if (batch.batchSummary) {
-            pdf.font(boldFont).fontSize(11).fillColor('#1b1a19').text('COMBINED OVERVIEW');
+            pdf.font(boldFont).fontSize(11).fillColor('#1b1a19')
+                .text('COMBINED OVERVIEW (AI-GENERATED)');
             pdf.moveDown(0.2);
             pdf.font(regularFont)
                 .fontSize(10)
@@ -190,14 +204,19 @@ const generateBatchPdf = (batch) => {
                 .fillColor('#1b1a19')
                 .text(`${idx + 1}. ${file.fileName || 'Untitled'}`);
             pdf.font(regularFont).fontSize(9.5).fillColor('#605e5c').text(metaLine);
+            pdf.font(regularFont).fontSize(8).fillColor('#605e5c')
+                .text(`Content layers: ${formatContentLayerSummary(file)}`, { lineGap: 1.5 });
             pdf.moveDown(0.2);
+            pdf.font(boldFont).fontSize(10).fillColor('#1b1a19')
+                .text('AI-GENERATED SUMMARY');
             pdf.font(regularFont)
                 .fontSize(10)
                 .fillColor('#242424')
                 .text(file.summary || 'No summary generated.', { lineGap: 2.5 });
             pdf.moveDown(0.6);
 
-            pdf.font(boldFont).fontSize(10).fillColor('#1b1a19').text('EXTRACTED DOCUMENT TEXT');
+            pdf.font(boldFont).fontSize(10).fillColor('#1b1a19')
+                .text('NORMALIZED EXTRACTED DOCUMENT TEXT');
             pdf.moveDown(0.2);
             pdf.font(regularFont).fontSize(9.5).fillColor('#242424');
             const textBlocks = splitParagraphs(file.normalizedText || file.extractedText || '');

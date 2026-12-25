@@ -102,7 +102,20 @@ test('rejects invalid export format or mode with statusCode 400', async () => {
 
 test('preserves long Unicode extracted text in single and batch DOCX, PDF, and XLSX exports', async () => {
     const source = `${'Жоғары дәлдік / extracted text\n'.repeat(2200)}TAIL marker`;
-    const longDoc = { ...sampleDoc, extractedText: source, normalizedText: source };
+    const longDoc = {
+        ...sampleDoc,
+        originalText: source,
+        extractedText: source,
+        normalizedText: source,
+        totalChars: source.length,
+        analyzedChars: 60000,
+        contentLayers: {
+            originalChars: source.length,
+            normalizedChars: source.length,
+            aiAnalyzedChars: 60000,
+        },
+        aiAnalysisMeta: { coveragePct: 80 },
+    };
 
     const singleDocx = await buildSingleExport(longDoc, 'docx', 'document');
     const parsedDocx = await mammoth.extractRawText({ buffer: singleDocx.buffer });
@@ -111,6 +124,8 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
         parsedDocx.value.split('Жоғары дәлдік / extracted text').length - 1,
         2200
     );
+    assert.ok(parsedDocx.value.includes('Original extracted:'));
+    assert.ok(parsedDocx.value.includes('AI analyzed: 60,000 chars (80% coverage)'));
 
     const singleXlsx = await buildSingleExport(longDoc, 'xlsx', 'document');
     const workbook = new ExcelJS.Workbook();
@@ -118,6 +133,7 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
     const singleSheetText = workbook.getWorksheet('Document Text')
         .getColumn(2).values.slice(2).join('');
     assert.equal(singleSheetText, source);
+    assert.equal(workbook.getWorksheet('Document Text').getCell('B1').value, 'Normalized Text');
     assert.ok(workbook.getWorksheet('Document Text').getColumn(2).values
         .slice(2).every((cell) => String(cell).length <= 32767));
 
@@ -130,6 +146,8 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
             parsedPdf.text.split('Жоғары дәлдік / extracted text').length - 1,
             2200
         );
+        assert.ok(parsedPdf.text.includes('Original extracted:'));
+        assert.ok(parsedPdf.text.includes('AI analyzed: 60,000 chars (80% coverage)'));
     } finally {
         await singleParser.destroy();
     }
@@ -138,6 +156,7 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
     const batchDocx = await buildBatchExport(batch, 'docx');
     const parsedBatchDocx = await mammoth.extractRawText({ buffer: batchDocx.buffer });
     assert.ok(parsedBatchDocx.value.includes('TAIL marker'));
+    assert.ok(parsedBatchDocx.value.includes('AI analyzed: 60,000 chars (80% coverage)'));
 
     const batchXlsx = await buildBatchExport(batch, 'xlsx');
     const batchWorkbook = new ExcelJS.Workbook();
@@ -145,6 +164,10 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
     const batchSheetText = batchWorkbook.getWorksheet('Document Text')
         .getColumn(4).values.slice(2).join('');
     assert.equal(batchSheetText, source);
+    assert.equal(batchWorkbook.getWorksheet('Documents').getCell('G1').value, 'Original Chars');
+    assert.equal(batchWorkbook.getWorksheet('Documents').getCell('H2').value, source.length);
+    assert.equal(batchWorkbook.getWorksheet('Documents').getCell('I2').value, 60000);
+    assert.equal(batchWorkbook.getWorksheet('Documents').getCell('J2').value, 80);
 
     const batchPdf = await buildBatchExport(batch, 'pdf');
     const batchParser = new PDFParse({ data: batchPdf.buffer });
@@ -155,6 +178,7 @@ test('preserves long Unicode extracted text in single and batch DOCX, PDF, and X
             parsedBatchPdf.text.split('Жоғары дәлдік / extracted text').length - 1,
             2200
         );
+        assert.ok(parsedBatchPdf.text.includes('AI analyzed: 60,000 chars (80% coverage)'));
     } finally {
         await batchParser.destroy();
     }
@@ -164,4 +188,42 @@ test('preserves blank lines, leading whitespace, and trailing whitespace in expo
     const { splitParagraphs } = require('../services/export/exportUtils');
     const source = '  first line\n\n second line  \n';
     assert.equal(splitParagraphs(source).join(''), source);
+});
+
+test('labels generated summaries and reports original, normalized, and AI coverage layers', async () => {
+    const layeredDoc = {
+        ...sampleDoc,
+        originalText: 'original extracted text',
+        normalizedText: 'normalized extracted text',
+        extractedText: 'normalized extracted text',
+        totalChars: 25,
+        analyzedChars: 20,
+        contentLayers: { originalChars: 23, normalizedChars: 25, aiAnalyzedChars: 20 },
+        aiAnalysisMeta: { coveragePct: 80 },
+        aiAnalyzed: true,
+    };
+
+    const docx = await buildSingleExport(layeredDoc, 'docx', 'report');
+    const docxText = (await mammoth.extractRawText({ buffer: docx.buffer })).value;
+    assert.ok(docxText.includes('Executive Summary (AI-generated)'));
+    assert.ok(docxText.includes('Normalized Extracted Document Text'));
+    assert.ok(docxText.includes('Original extracted: 23 chars'));
+
+    const xlsx = await buildSingleExport(layeredDoc, 'xlsx', 'report');
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(xlsx.buffer);
+    const overviewFields = workbook.getWorksheet('Analysis Report').getColumn(1).values;
+    assert.ok(overviewFields.includes('Content Layers'));
+    assert.ok(overviewFields.includes('AI-generated Summary'));
+
+    const pdf = await buildSingleExport(layeredDoc, 'pdf', 'report');
+    const parser = new PDFParse({ data: pdf.buffer });
+    try {
+        const pdfText = (await parser.getText()).text;
+        assert.ok(pdfText.includes('EXECUTIVE SUMMARY (AI-GENERATED)'));
+        assert.ok(pdfText.includes('NORMALIZED EXTRACTED DOCUMENT TEXT'));
+        assert.ok(pdfText.includes('Original extracted: 23 chars'));
+    } finally {
+        await parser.destroy();
+    }
 });

@@ -70,6 +70,43 @@ const splitParagraphs = (text) => {
     return blocks;
 };
 
+const getContentLayerMetrics = (doc = {}) => {
+    const layers = doc.contentLayers || {};
+    const aiMeta = doc.aiAnalysisMeta || {};
+    const originalText = String(doc.originalText ?? '');
+    const normalizedText = String(doc.normalizedText ?? doc.extractedText ?? '');
+    const originalChars = originalText.length || Number(layers.originalChars) || 0;
+    const normalizedChars = normalizedText.length || Number(layers.normalizedChars) || 0;
+    const totalChars = Number(doc.totalChars) || normalizedChars;
+    const rawAnalyzedChars = Number.isFinite(Number(doc.analyzedChars))
+        ? Number(doc.analyzedChars)
+        : Number(layers.aiAnalyzedChars) || 0;
+    const analyzedLimit = normalizedChars || totalChars;
+    const analyzedChars = Math.max(0, Math.min(analyzedLimit, rawAnalyzedChars));
+    const suppliedCoverage = Number.isFinite(Number(aiMeta.coveragePct))
+        ? Number(aiMeta.coveragePct)
+        : Number(doc.coveragePct);
+    const coveragePct = Number.isFinite(suppliedCoverage)
+        ? Math.max(0, Math.min(100, suppliedCoverage))
+        : totalChars > 0
+            ? Math.floor((Math.min(totalChars, analyzedChars) / totalChars) * 100)
+            : 0;
+
+    return { originalChars, normalizedChars, analyzedChars, coveragePct };
+};
+
+const formatContentLayerSummary = (doc) => {
+    const metrics = getContentLayerMetrics(doc);
+    const coverage = metrics.normalizedChars > 0
+        ? `${metrics.coveragePct}% coverage`
+        : 'coverage unavailable';
+    return [
+        `Original extracted: ${metrics.originalChars.toLocaleString('en-US')} chars`,
+        `Normalized: ${metrics.normalizedChars.toLocaleString('en-US')} chars`,
+        `AI analyzed: ${metrics.analyzedChars.toLocaleString('en-US')} chars (${coverage})`,
+    ].join('; ');
+};
+
 const buildContentDisposition = (filename) => {
     const asciiFallback = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
     const encoded = encodeURIComponent(filename);
@@ -157,6 +194,8 @@ module.exports = {
     stripExtension,
     formatDateLabel,
     splitParagraphs,
+    getContentLayerMetrics,
+    formatContentLayerSummary,
     buildContentDisposition,
     parseImageDimensions,
     resolveEmbeddableImage,

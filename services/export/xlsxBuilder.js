@@ -1,5 +1,10 @@
 const ExcelJS = require('exceljs');
-const { formatDateLabel, splitParagraphs } = require('./exportUtils');
+const {
+    formatDateLabel,
+    splitParagraphs,
+    getContentLayerMetrics,
+    formatContentLayerSummary,
+} = require('./exportUtils');
 
 const createWorkbook = () => {
     const workbook = new ExcelJS.Workbook();
@@ -35,9 +40,10 @@ const generateSingleXlsx = async (doc, mode) => {
                 value: doc.aiAnalyzed ? 'Yes (Gemini AI)' : 'No (Local Parser)',
             },
             { field: 'Processed At', value: formatDateLabel(doc.createdAt) },
-            { field: 'Summary', value: doc.summary || '' },
+            { field: 'AI-generated Summary', value: doc.summary || '' },
+            { field: 'Content Layers', value: formatContentLayerSummary(doc) },
             {
-                field: 'Key Takeaways',
+                field: 'AI-generated Key Takeaways',
                 value: Array.isArray(doc.keyFindings) ? doc.keyFindings.join(' | ') : '',
             },
             {
@@ -51,7 +57,7 @@ const generateSingleXlsx = async (doc, mode) => {
     const textSheet = workbook.addWorksheet('Document Text');
     textSheet.columns = [
         { header: 'Paragraph #', key: 'line', width: 14 },
-        { header: 'Content', key: 'content', width: 100 },
+        { header: 'Normalized Text', key: 'content', width: 100 },
     ];
     textSheet.getRow(1).font = { bold: true };
 
@@ -94,12 +100,17 @@ const generateBatchXlsx = async (batch) => {
         { header: 'Words', key: 'wordCount', width: 12 },
         { header: 'File Size', key: 'fileSize', width: 14 },
         { header: 'AI Analyzed', key: 'aiAnalyzed', width: 14 },
-        { header: 'Summary', key: 'summary', width: 55 },
+        { header: 'Original Chars', key: 'originalChars', width: 16 },
+        { header: 'Normalized Chars', key: 'normalizedChars', width: 18 },
+        { header: 'AI Analyzed Chars', key: 'analyzedChars', width: 18 },
+        { header: 'AI Coverage %', key: 'coveragePct', width: 14 },
+        { header: 'AI-generated Summary', key: 'summary', width: 55 },
         { header: 'Keywords', key: 'keywords', width: 30 },
     ];
     docsSheet.getRow(1).font = { bold: true };
 
     files.forEach((file, idx) => {
+        const layerMetrics = getContentLayerMetrics(file);
         docsSheet.addRow({
             idx: idx + 1,
             fileName: file.fileName || 'Untitled',
@@ -107,6 +118,10 @@ const generateBatchXlsx = async (batch) => {
             wordCount: file.wordCount || 0,
             fileSize: file.fileSize || 'N/A',
             aiAnalyzed: file.aiAnalyzed ? 'Yes' : 'No',
+            originalChars: layerMetrics.originalChars,
+            normalizedChars: layerMetrics.normalizedChars,
+            analyzedChars: layerMetrics.analyzedChars,
+            coveragePct: layerMetrics.coveragePct,
             summary: file.summary || '',
             keywords: Array.isArray(file.keywords) ? file.keywords.join(', ') : '',
         });
@@ -118,7 +133,7 @@ const generateBatchXlsx = async (batch) => {
         { header: 'Document #', key: 'idx', width: 14 },
         { header: 'File Name', key: 'fileName', width: 32 },
         { header: 'Part #', key: 'part', width: 12 },
-        { header: 'Content', key: 'content', width: 100 },
+        { header: 'Normalized Text', key: 'content', width: 100 },
     ];
     textSheet.getRow(1).font = { bold: true };
     files.forEach((file, idx) => {

@@ -19,6 +19,7 @@ const {
     stripExtension,
     formatDateLabel,
     splitParagraphs,
+    formatContentLayerSummary,
     resolveEmbeddableImage,
 } = require('./exportUtils');
 
@@ -115,8 +116,23 @@ const makeImageParagraph = (embeddedImage, afterSpacing) =>
         ],
     });
 
-const appendDocumentModeChildren = (children, title, textBlocks, embeddedImage) => {
+const appendDocumentModeChildren = (children, title, textBlocks, embeddedImage, doc) => {
     children.push(makeHeading(stripExtension(title), HeadingLevel.HEADING_1, { after: 200 }, 32));
+    children.push(
+        makeHeading('Normalized Extracted Text', HeadingLevel.HEADING_2, { after: 100 }, 24)
+    );
+    children.push(
+        new Paragraph({
+            spacing: { after: 140 },
+            children: [
+                new TextRun({
+                    text: `Content layers: ${formatContentLayerSummary(doc)}`,
+                    size: 18,
+                    font: 'Calibri',
+                }),
+            ],
+        })
+    );
     if (embeddedImage) {
         children.push(makeImageParagraph(embeddedImage, 180));
     }
@@ -173,13 +189,24 @@ const appendReportModeChildren = (children, doc, title, textBlocks, embeddedImag
                 }),
                 new TableRow({
                     children: [
+                        makeDocxTableCell('Content Layers', true, 30),
+                        makeDocxTableCell(formatContentLayerSummary(doc), false, 70),
+                    ],
+                }),
+                new TableRow({
+                    children: [
                         makeDocxTableCell('Processed At', true, 30),
                         makeDocxTableCell(formatDateLabel(doc.createdAt), false, 70),
                     ],
                 }),
             ],
         }),
-        makeHeading('Executive Summary', HeadingLevel.HEADING_2, { before: 240, after: 100 }, 24),
+        makeHeading(
+            'Executive Summary (AI-generated)',
+            HeadingLevel.HEADING_2,
+            { before: 240, after: 100 },
+            24
+        ),
         new Paragraph({
             spacing: { after: 160, line: 276 },
             children: [
@@ -194,7 +221,12 @@ const appendReportModeChildren = (children, doc, title, textBlocks, embeddedImag
 
     if (Array.isArray(doc.keyFindings) && doc.keyFindings.length > 0) {
         children.push(
-            makeHeading('Key Takeaways', HeadingLevel.HEADING_2, { before: 180, after: 100 }, 24)
+            makeHeading(
+                'Key Takeaways (AI-generated)',
+                HeadingLevel.HEADING_2,
+                { before: 180, after: 100 },
+                24
+            )
         );
         for (const finding of doc.keyFindings) {
             children.push(
@@ -233,7 +265,7 @@ const appendReportModeChildren = (children, doc, title, textBlocks, embeddedImag
 
     children.push(
         makeHeading(
-            'Extracted Document Text',
+            'Normalized Extracted Document Text',
             HeadingLevel.HEADING_2,
             { before: 200, after: 100 },
             24
@@ -272,7 +304,7 @@ const generateSingleDocx = async (doc, mode) => {
     const children = [];
 
     if (mode === 'document') {
-        appendDocumentModeChildren(children, title, textBlocks, embeddedImage);
+        appendDocumentModeChildren(children, title, textBlocks, embeddedImage, doc);
     } else {
         appendReportModeChildren(children, doc, title, textBlocks, embeddedImage);
     }
@@ -308,7 +340,12 @@ const generateBatchDocx = async (batch) => {
 
     if (batch.batchSummary) {
         children.push(
-            makeHeading('Combined Overview', HeadingLevel.HEADING_2, { before: 120, after: 80 }, 24),
+            makeHeading(
+                'Combined Overview (AI-generated)',
+                HeadingLevel.HEADING_2,
+                { before: 120, after: 80 },
+                24
+            ),
             new Paragraph({
                 spacing: { after: 200, line: 276 },
                 children: [new TextRun({ text: batch.batchSummary, size: 21, font: 'Calibri' })],
@@ -340,7 +377,7 @@ const generateBatchDocx = async (batch) => {
                 spacing: { after: 140, line: 264 },
                 children: [
                     new TextRun({
-                        text: file.summary || 'No summary generated.',
+                        text: `AI-generated summary: ${file.summary || 'No summary generated.'}`,
                         size: 21,
                         font: 'Calibri',
                     }),
@@ -352,8 +389,20 @@ const generateBatchDocx = async (batch) => {
             file.normalizedText || file.extractedText || ''
         );
         children.push(
+            new Paragraph({
+                spacing: { after: 80 },
+                children: [
+                    new TextRun({
+                        text: `Content layers: ${formatContentLayerSummary(file)}`,
+                        size: 18,
+                        font: 'Calibri',
+                    }),
+                ],
+            })
+        );
+        children.push(
             makeHeading(
-                'Extracted Document Text',
+                'Normalized Extracted Document Text',
                 HeadingLevel.HEADING_3,
                 { before: 120, after: 80 },
                 21
