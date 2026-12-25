@@ -6,9 +6,15 @@ const { upload } = require('../helpers/filehelper');
 const security = require('../middleware/security');
 const router = require('../routes/file-upload-routes');
 
-test('SingleFile schema enforces required fields and layer metadata', () => {
+test('SingleFile schema enforces required fields and layer metadata', async () => {
     const doc = new SingleFile({});
-    const err = doc.validateSync();
+    let err;
+
+    try {
+        await doc.validate();
+    } catch (validationError) {
+        err = validationError;
+    }
     assert.ok(err.errors.fileName);
     assert.ok(err.errors.filePath);
     assert.ok(err.errors.fileType);
@@ -20,9 +26,15 @@ test('SingleFile schema enforces required fields and layer metadata', () => {
     assert.ok(SingleFile.schema.path('aiAnalysisMeta'));
 });
 
-test('MultipleFile schema requires batch title', () => {
+test('MultipleFile schema requires batch title', async () => {
     const batch = new MultipleFile({});
-    const err = batch.validateSync();
+    let err;
+
+    try {
+        await batch.validate();
+    } catch (validationError) {
+        err = validationError;
+    }
     assert.ok(err.errors.title);
 });
 
