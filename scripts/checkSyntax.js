@@ -3,12 +3,29 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const targets = ['index.js', 'database.js'];
-for (const dir of ['controllers', 'routes', 'services', 'middleware', 'helpers', 'models', 'scripts']) {
-  if (!fs.existsSync(dir)) continue;
-  for (const file of fs.readdirSync(dir)) {
-    const full = path.join(dir, file);
-    if (file.endsWith('.js') && fs.statSync(full).isFile()) targets.push(full);
+
+function collectJsFiles(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectJsFiles(full);
+    } else if (entry.isFile() && entry.name.endsWith('.js')) {
+      targets.push(full);
+    }
   }
+}
+
+for (const dir of [
+  'controllers',
+  'routes',
+  'services',
+  'middleware',
+  'helpers',
+  'models',
+  'scripts',
+]) {
+  collectJsFiles(dir);
 }
 
 for (const file of targets) {
